@@ -8,11 +8,11 @@ export type CloudRecordRow = {
   trackId: string
   vehicle: string
   bestTimeMs: number
+  bestLapMs?: number
   bestFsScore: number
   bestTrickPts: number
   laps?: number
   at: number
-  immortal?: boolean
 }
 
 function payloadFromEntry(entry: RecordEntry) {
@@ -21,11 +21,11 @@ function payloadFromEntry(entry: RecordEntry) {
     trackId: entry.trackId,
     vehicle: entry.vehicle,
     bestTimeMs: entry.bestTimeMs,
+    bestLapMs: entry.bestLapMs,
     bestFsScore: entry.bestFsScore,
     bestTrickPts: entry.bestTrickPts,
-    laps: Math.max(1, Math.min(69, Math.round(entry.laps || 1))),
+    laps: Math.max(1, Math.min(9, Math.round(entry.laps || 1))),
     at: entry.at,
-    immortal: !!entry.immortal,
   }
 }
 

@@ -134,6 +134,35 @@ export function loadKeyBindings(): KeyBindingsMap {
         /* ignore */
       }
     }
+    const wasdV09 = `${GAME_STORAGE_NS}.v09-steer-arrows`
+    if (!localStorage.getItem(wasdV09)) {
+      try {
+        localStorage.setItem(wasdV09, '1')
+      } catch {
+        /* ignore */
+      }
+      const dropWasd = (pair: KeyPair): KeyPair => [
+        pair[0] === 'KeyW' || pair[0] === 'KeyA' || pair[0] === 'KeyS' || pair[0] === 'KeyD'
+          ? null
+          : pair[0],
+        pair[1] === 'KeyW' || pair[1] === 'KeyA' || pair[1] === 'KeyS' || pair[1] === 'KeyD'
+          ? null
+          : pair[1],
+      ]
+      out.throttle = dropWasd(out.throttle)
+      out.brake = dropWasd(out.brake)
+      out.steerLeft = dropWasd(out.steerLeft)
+      out.steerRight = dropWasd(out.steerRight)
+      if (!out.throttle[0] && !out.throttle[1]) out.throttle = ['ArrowUp', null]
+      if (!out.brake[0] && !out.brake[1]) out.brake = ['ArrowDown', null]
+      if (!out.steerLeft[0] && !out.steerLeft[1]) out.steerLeft = ['ArrowLeft', null]
+      if (!out.steerRight[0] && !out.steerRight[1]) out.steerRight = ['ArrowRight', null]
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(out))
+      } catch {
+        /* ignore */
+      }
+    }
     if (!out.tab[0] && !out.tab[1]) out.tab = ['AltLeft', null]
     return out
   } catch {

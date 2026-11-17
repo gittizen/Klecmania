@@ -1,21 +1,17 @@
 import * as THREE from 'three'
 import type { Vehicle } from '../vehicle/Vehicle'
 
-/** chase = daleko zezadu · near = blíž zezadu · hood = Forza kapota */
-type CamMode = 'chase' | 'near' | 'hood'
+/** chase = daleko zezadu · near = blíž zezadu */
+type CamMode = 'chase' | 'near'
 
-const MODE_ORDER: CamMode[] = ['chase', 'near', 'hood']
+const MODE_ORDER: CamMode[] = ['chase', 'near']
 
-/**
- * Kamera ve stylu Forza / NFS — chase + hood na kapotě.
- */
+/** Kamera zezadu — Daleko / Blízko. */
 export class CameraController {
   private readonly camera: THREE.PerspectiveCamera
   private readonly look = new THREE.Vector3()
   private readonly desired = new THREE.Vector3()
   private readonly lookSmooth = new THREE.Vector3()
-  private readonly hoodLocal = new THREE.Vector3()
-  private readonly hoodLookLocal = new THREE.Vector3()
   /** Rychlost sledování pozice (vyšší = těsnější). */
   followRate = 8
   /** Mobilní oddálení (1 = PC, 1.5 = telefon). */
@@ -28,7 +24,6 @@ export class CameraController {
   }
 
   get modeLabel(): string {
-    if (this.mode === 'hood') return 'Kapota'
     if (this.mode === 'near') return 'Blízko'
     return 'Daleko'
   }
@@ -65,17 +60,7 @@ export class CameraController {
 
     let baseFov: number
 
-    if (this.mode === 'hood') {
-      const { hoodZ, hoodY } = vehicle.hoodCam
-      vehicle.mesh.updateMatrixWorld(true)
-      this.hoodLocal.set(0, hoodY, hoodZ)
-      this.hoodLocal.applyMatrix4(vehicle.mesh.matrixWorld)
-      this.desired.copy(this.hoodLocal)
-      this.hoodLookLocal.set(0, hoodY - 0.12, hoodZ + 24 + speed01 * 8)
-      this.hoodLookLocal.applyMatrix4(vehicle.mesh.matrixWorld)
-      this.look.copy(this.hoodLookLocal)
-      baseFov = 74
-    } else {
+    {
       const near = this.mode === 'near'
       const fit = vehicle.camFit
       const d = Math.max(1, this.distScale)
@@ -91,24 +76,23 @@ export class CameraController {
       this.look.set(p.x + forwardX * lookAhead, lookY, p.z + forwardZ * lookAhead)
     }
 
-    const fovBoost = this.mode === 'hood' ? 10 : 14
+    const fovBoost = 14
     const targetFov = baseFov + speed01 * fovBoost + boost01 * 7 + drift01 * 3.5
     this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 5)
     this.camera.updateProjectionMatrix()
 
-    const posRate =
-      this.mode === 'hood' ? this.followRate * 3.6 : this.mode === 'near' ? this.followRate * 1.45 : this.followRate * 1.15
+    const posRate = this.mode === 'near' ? this.followRate * 1.45 : this.followRate * 1.15
     const lerp = 1 - Math.exp(-posRate * dt)
     this.camera.position.x += (this.desired.x - this.camera.position.x) * lerp
     this.camera.position.z += (this.desired.z - this.camera.position.z) * lerp
     this.camera.position.y += (this.desired.y - this.camera.position.y) * Math.min(1, lerp * 1.4)
 
-    const lookLerp = 1 - Math.exp(-(posRate * (this.mode === 'hood' ? 1.2 : 0.95)) * dt)
+    const lookLerp = 1 - Math.exp(-posRate * 0.95 * dt)
     this.lookSmooth.lerp(this.look, lookLerp)
 
     if (this.shake > 0.001) {
       const s = this.shake * this.shake
-      const amp = this.mode === 'hood' ? 0.12 : 0.22
+      const amp = 0.22
       this.camera.position.x += (Math.random() - 0.5) * s * amp
       this.camera.position.y += (Math.random() - 0.5) * s * amp * 0.45
       this.shake = Math.max(0, this.shake - dt * 3.2)

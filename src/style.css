@@ -1264,7 +1264,7 @@ html.portrait-blocked #app {
 }
 
 .pause-bind-row.bind-row-trick {
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 1fr auto auto;
 }
 
 .pause-key {
@@ -1643,7 +1643,28 @@ html.portrait-blocked #app {
 }
 
 .bind-row-trick {
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 1fr auto auto;
+}
+
+.touch-schemes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+@media (min-width: 900px) {
+  .touch-schemes {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    align-items: stretch;
+  }
+
+  .touch-schemes .bind-row {
+    margin-bottom: 0;
+    height: 100%;
+    align-content: start;
+  }
 }
 
 .bind-row-trick .bind-key {
@@ -1674,6 +1695,29 @@ html.portrait-blocked #app {
   list-style: none;
   margin: 0;
   padding: 0;
+  width: 100%;
+}
+
+.lb-list .champ-results-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.lb-list .champ-results-table th,
+.lb-list .champ-results-table td {
+  text-align: left;
+  padding: 6px 10px;
+}
+
+@media (min-width: 900px) {
+  .lb-track-summary--row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(8rem, 0.7fr) minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px 18px;
+    align-items: baseline;
+    width: 100%;
+  }
 }
 
 .lb-row {
@@ -2393,7 +2437,12 @@ html.portrait-blocked #app {
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.06em;
-  padding: 8px 12px;
+  padding: 8px 14px;
+  min-width: 44px;
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
 }
 
@@ -2819,6 +2868,8 @@ html.portrait-blocked #app {
   border-radius: 12px;
   padding: 8px 12px;
   background: rgba(0, 0, 0, 0.2);
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .lb-track-summary {
@@ -2946,11 +2997,15 @@ html.portrait-blocked #app {
   --menu-bg-b: rgba(10, 14, 12, 0.85);
   --menu-glow-a: rgba(180, 200, 90, 0.16);
   --menu-glow-b: rgba(120, 160, 80, 0.12);
-  --menu-accent: #c4d46a;
-  --menu-accent-2: #8fbc6a;
+  --menu-accent: #ff6a9a;
+  --menu-accent-2: #ff5aa0;
   --menu-shell: rgba(12, 16, 12, 0.72);
   --menu-text: #f2f5e8;
   --menu-photo: url('/menu/bg-cesko.webp');
+}
+
+#menu[data-tone='cesko'] .gta-tile {
+  border-color: rgba(255, 106, 154, 0.55);
 }
 
 #menu[data-tone='neon'] {
@@ -3570,24 +3625,21 @@ button.menu-start:disabled {
 }
 
 .gta-tiles-champ-hub .gta-tile-kicker {
-  min-height: 1.2em;
+  min-height: 0;
   line-height: 1.2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
   max-width: 100%;
 }
 
 .gta-tiles-champ-hub .gta-tile-sub {
   max-width: 100%;
-  min-height: 2.6em;
-  max-height: 2.6em;
+  min-height: 0;
+  max-height: none;
   line-height: 1.3;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
+  display: block;
+  overflow: visible;
 }
 
 /* FS S1 startér: hub layout + Jet (div dlaždice, ne button větve) */
@@ -5029,7 +5081,7 @@ summary:focus-visible {
   width: 100%;
   margin: 0;
   font-family: "Barlow Condensed", "Instrument Sans", sans-serif;
-  font-size: clamp(22px, 3.2vw, 40px);
+  font-size: clamp(16px, 2.4vw, 34px);
   font-weight: 400;
   letter-spacing: 0.04em;
   line-height: 1.1;
@@ -5057,11 +5109,11 @@ summary:focus-visible {
 /* Menu 3 šamp (brief) + hub: stejný textový pás kicker / label / sub */
 .gta-tiles-champ-brief .gta-tile-kicker,
 .gta-tiles-champ-hub .gta-tile-kicker {
-  min-height: 1.2em;
+  min-height: 0;
   line-height: 1.2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
   max-width: 100%;
 }
 
@@ -5078,15 +5130,13 @@ summary:focus-visible {
 
 .gta-tiles-champ-brief .gta-tile-sub,
 .gta-tiles-champ-hub .gta-tile-sub {
-  min-height: 2.6em;
-  max-height: 2.6em;
+  min-height: 0;
+  max-height: none;
   line-height: 1.3;
   max-width: 100%;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
+  display: block;
+  overflow: visible;
+  white-space: normal;
 }
 
 .hold-track.is-hidden {
@@ -5176,15 +5226,34 @@ summary:focus-visible {
     overflow: hidden;
   }
 
+  .gta-home .gta-tiles-champ-brief .gta-tile,
+  .gta-home .gta-tiles-champ-hub .gta-tile {
+    overflow: hidden;
+    height: 100%;
+    min-height: 0;
+  }
+
+  .gta-tiles-champ-brief .gta-tile-kicker,
+  .gta-tiles-champ-hub .gta-tile-kicker {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: unset;
+  }
+
   .gta-tiles-champ-brief .gta-tile-label,
   .gta-tiles-champ-hub .gta-tile-label {
     font-size: clamp(15px, 4.6vw, 22px);
+    white-space: normal;
   }
 
   .gta-tiles-champ-brief .gta-tile-sub,
   .gta-tiles-champ-hub .gta-tile-sub {
-    min-height: 2.5em;
-    max-height: 2.5em;
+    min-height: 0;
+    max-height: none;
+    display: block;
+    overflow: visible;
+    -webkit-line-clamp: unset;
+    line-clamp: unset;
   }
 
   /* Hub šamp: 2×2 — 4 úzké sloupce na portrait nepustí text */
@@ -6765,6 +6834,23 @@ summary:focus-visible {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   opacity: 0.7;
+}
+
+.mc-brake-zone {
+  pointer-events: auto;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 50vh;
+  touch-action: none;
+  z-index: 2;
+}
+
+.mc-buttons-boost {
+  left: max(16px, env(safe-area-inset-left));
+  right: auto;
+  bottom: max(42%, calc(env(safe-area-inset-bottom) + 120px));
 }
 
 .mc-buttons {

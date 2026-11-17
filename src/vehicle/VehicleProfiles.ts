@@ -13,17 +13,17 @@ export const CATALOG_MAX_KMH: Record<VehicleKind, number> = {
   street: 320,
   muscle: 348, // kupé mezi street a cabrio
   cabrio: 375, // mezi street a formula
-  moto: 358,
-  harley: 322, // −10 % vs moto
-  naked: 340, // streetfighter mezi harley a moto
-  enduro: 310, // adventure mezi kroska a harley
-  kroska: 286, // −20 % vs moto
+  moto: 420,
+  harley: 280,
+  naked: 340,
+  enduro: 300,
+  kroska: 240,
   formula: 435,
-  monster: 243,
-  buggy: 220, // lehký offroad mezi truck a monster
-  humvee: 205, // vojenský SUV mezi truck a buggy
-  truck: 194,
-  tank: 175,
+  monster: 270,
+  buggy: 248,
+  humvee: 225,
+  truck: 203,
+  tank: 180,
   limo: 288, // −10 % vs street
   skate: 77,
   skates: 90,

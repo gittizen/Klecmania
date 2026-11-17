@@ -68,7 +68,7 @@ export function saveVisualSettings(vals: VisualSettingsValues): void {
 }
 
 export function pixelRatioFor(quality: VisualQuality): number {
-  const cap = quality === 'cinematic' ? 1.25 : quality === 'balanced' ? 1.1 : 1
+  const cap = quality === 'cinematic' ? 1.25 : 1
   return Math.min(window.devicePixelRatio || 1, cap)
 }
 

@@ -1,7 +1,7 @@
 /**
  * Build playable static archives into ./site/
  * GH Pages base: /vertex-gp/<ver>/
- * Public hub: 0.3 (current) → 0.2 → 0.1
+ * Public hub: 0.4 (current) → 0.3 → 0.2 → 0.1
  */
 import { execSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -16,12 +16,20 @@ const WORK = path.join(ROOT, '.worktrees')
 /** Newest first. `ref` = git; `id` = public folder / URL. */
 const VERSIONS = [
   {
-    id: '0.3',
+    id: '0.4',
     ref: 'HEAD',
+    base: '/vertex-gp/0.4/',
+    title: 'KlecMania',
+    blurb: 'Name, seasons, touch steering, no drift brake.',
+    current: true,
+  },
+  {
+    id: '0.3',
+    ref: '0.3',
     base: '/vertex-gp/0.3/',
     title: 'KlecMania',
     blurb: 'Career, garage paints, rear-view, settings polish.',
-    current: true,
+    notesDir: '0.3',
   },
   {
     id: '0.2',
@@ -200,7 +208,7 @@ ${rows}
       </tbody>
     </table>
     <footer>
-      Current release is <strong>0.3</strong>. Earlier playables: <strong>0.2</strong> · <strong>0.1</strong>.
+      Current release is <strong>0.4</strong>. Earlier playables: <strong>0.3</strong> · <strong>0.2</strong> · <strong>0.1</strong>.
       Extra notes under <code>versions/</code> stay in the repo; experiment tags remain in git history.
     </footer>
   </main>

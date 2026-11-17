@@ -12,6 +12,7 @@ import {
 import { evalTrickAnim } from '../freestyle/TrickAnim'
 import { FATAL_SPEED_KMH } from './VehicleProfiles'
 import { fsShiftBoostMult, isFsBoardKind, isRocketFsKind } from './FsKinds'
+import { fsPopMult, type PlayerTuningValues } from '../tuning/PlayerTuning'
 
 export type DriverInfo = {
   id: string
@@ -76,9 +77,6 @@ export class Vehicle {
   private bounceCd = 0
   /** Plynulé zpomalení při zatáčení 0–1 */
   private turnSlow = 0
-  /** Tab boost: čas držení + bazální rychlost */
-  private tabHold = 0
-  private tabBase = 0
   /**
    * 0–1 naplnění Shift boostu.
    * ~1 s nahoru při držení, ~1 s dolů po puštění (brzda zrychlí útlum).
@@ -106,8 +104,13 @@ export class Vehicle {
   private fallSlide = 0
   /** Skok z rampy (všechny peklostroje) */
   private rampAirborne = false
+  /** Plácek: trik po skokánku drží ve vzduchu, dokud trik nedoběhne. */
+  private rampHoldForTrick = false
   private rampVy = 0
   private rampCd = 0
+  /** Race: držení volantu → až +10 % řízení (začátek stejný). */
+  private steerHoldRace = 0
+  private fsPopScale = 1
   /**
    * Hood kamera ve stylu Forza — na kapotě (ne ve vzduchu před autem):
    * `hoodZ` / `hoodY` v lokálním prostoru meshe (+Z dopředu).
@@ -118,6 +121,13 @@ export class Vehicle {
    * back/height škálují vzdálenost kamery; lookY výšku pohledu.
    */
   camFit = { back: 1, height: 1, lookY: 0.72 }
+  /** Posun meshe, ať nejnižší bod (kolo) sedí na asfaltu. */
+  private rideContact = 0.04
+  private wasAirborne = false
+  setPlayerTuning(vals: PlayerTuningValues): void {
+    this.fsPopScale = fsPopMult(vals)
+  }
+
   constructor(info: DriverInfo, tuning?: Partial<VehicleTuning>, kind: VehicleKind = 'street') {
     this.info = info
     this.physics = new VehiclePhysics(tuning)
@@ -217,6 +227,8 @@ export class Vehicle {
     const hoodZ = box.min.z + (frontZ - box.min.z) * 0.72
     const hoodY = box.min.y + h * 0.58
     this.hoodCam = { hoodZ, hoodY: Math.max(0.35, hoodY) }
+    const bottom = Number.isFinite(box.min.y) ? box.min.y : 0
+    this.rideContact = Math.max(0.02, -bottom + 0.03)
 
     // Referenční street: délka ~4.4, výška ~1.25 — stejné vyplnění záběru
     const refLen = 4.4
@@ -279,8 +291,6 @@ export class Vehicle {
     this.airY = 0
     this.pushPhase = 0
     this.turnSlow = 0
-    this.tabHold = 0
-    this.tabBase = 0
     this.shiftBoost01 = 0
     this.trickPoints = 0
     this.driftPoints = 0
@@ -296,8 +306,11 @@ export class Vehicle {
     this.recoverLeft = 0
     this.bounceCd = 0
     this.rampAirborne = false
+    this.rampHoldForTrick = false
     this.rampVy = 0
     this.rampCd = 0
+    this.wasAirborne = false
+    this.steerHoldRace = 0
     this.syncTurboVisual(0)
     this.syncPushVisual(0)
     this.resetBoardPivot()
@@ -388,10 +401,20 @@ export class Vehicle {
     // FS trik: řízení 20 % (dalších −20 % oproti 0.25); ostatní locked = 0. Brzda při triku off.
     let steerIn = controls.steer
     if (locked) {
-      steerIn = board && this.freestyleOn ? steerIn * 0.2 : 0
+      steerIn = board && this.freestyleOn ? steerIn * 0.1 : 0
     }
     // Wheelie (monster + moto): řízení jen 30 % základu
     if (this.wheelie) steerIn *= 0.3
+    if (!board && !this.freestyleOn && !locked) {
+      const steerAbs = Math.abs(steerIn)
+      if (steerAbs > 0.08) {
+        this.steerHoldRace = Math.min(0.9, this.steerHoldRace + dt)
+      } else {
+        this.steerHoldRace = Math.max(0, this.steerHoldRace - dt * 2.5)
+      }
+      const ramp = Math.min(1, this.steerHoldRace / 0.9)
+      steerIn *= 1 + 0.1 * ramp
+    }
     const brakeIn = locked && board ? 0 : (controls.brake ?? 0)
     const ebrakeIn =
       this.physics.driftMode && !board ? (controls.ebrake ?? 0) : 0
@@ -417,12 +440,8 @@ export class Vehicle {
     this.applyWheelieBoost(dt, shiftHeld, brakeIn)
     if (board) {
       this.applySkateTurnSlow(dt, Math.abs(steerIn))
-      // Tab/Alt: kadence; Shift: kolo 2× / brusle 2,5× / skate 3×; triky
-      const wantTab = !locked && (controls.tab ?? 0) > 0.5
-      this.applySkateTabBoost(dt, wantTab)
       this.applyBoardShiftBoost(dt, !locked && shiftHeld, brakeIn)
-      // V základu šlape / bruslí / odráží; Alt/Tab = 3× kadence
-      this.updateBoardCadence(dt, wantTab, locked)
+      this.updateBoardCadence(dt, false, locked)
       this.applyBoardTricks(dt, controls)
       this.sanitizeMotion()
       this.applySlopeGravity(dt, 0.5)
@@ -432,16 +451,32 @@ export class Vehicle {
 
     this.updateRampJump(dt, track)
 
-    const hit = track.constrain(this.physics.x, this.physics.z, this.trackT)
-    this.physics.x = hit.x
-    this.physics.z = hit.z
-    this.trackT = hit.t
-    this.followSurface(track, hit.t, dt)
+    const rawX = this.physics.x
+    const rawZ = this.physics.z
+    const flying = !track.def.sandbox && (this.rampAirborne || this.airY > 0.4)
+    const hit = track.constrain(rawX, rawZ, this.trackT)
+    if (flying) {
+      this.trackT = hit.t
+    } else if (this.wasAirborne && hit.hit && !this.immortal) {
+      const shove = Math.hypot(hit.x - rawX, hit.z - rawZ)
+      this.trackT = hit.t
+      if (shove > 1.1) this.beginFall(this.canFormulaCrash())
+      else {
+        this.physics.x = hit.x
+        this.physics.z = hit.z
+      }
+    } else {
+      this.physics.x = hit.x
+      this.physics.z = hit.z
+      this.trackT = hit.t
+    }
+    this.wasAirborne = flying && !this.fallen
+    this.followSurface(track, this.trackT, dt)
 
     if (this.bounceCd > 0) this.bounceCd = Math.max(0, this.bounceCd - dt)
     // FS trik × zeď: pád i ve vzduchu / na rampě (airY z animace dřív blokoval kill → blbá orientace).
     const dieOnTrick = this.isBoardKind() && this.trick !== 'none'
-    if (hit.hit && this.bounceCd <= 0 && dieOnTrick) {
+    if (!flying && hit.hit && this.bounceCd <= 0 && dieOnTrick) {
       if (this.immortal) {
         this.abortFreestyleTrick()
         this.resolveEdgeContact(hit.nx, hit.nz)
@@ -504,11 +539,10 @@ export class Vehicle {
     this.abortFreestyleTrick()
     this.airY = 0
     this.rampAirborne = false
+    this.rampHoldForTrick = false
     this.rampVy = 0
     this.pushAmount = 0
     this.wheelie = false
-    this.tabHold = 0
-    this.tabBase = 0
     this.setRiderVisible(false)
     if (formulaCrash) this.mesh.visible = false
   }
@@ -535,9 +569,16 @@ export class Vehicle {
     this.rampVy -= 28 * dt
     this.airY += this.rampVy * dt
     if (this.airY <= 0) {
-      this.airY = 0
-      this.rampAirborne = false
-      this.rampVy = 0
+      if (track.def.sandbox && this.trick !== 'none') {
+        this.airY = Math.max(0.55, this.airY)
+        this.rampVy = 0
+        this.rampHoldForTrick = true
+      } else {
+        this.airY = 0
+        this.rampAirborne = false
+        this.rampVy = 0
+        this.rampHoldForTrick = false
+      }
     }
   }
 
@@ -596,25 +637,24 @@ export class Vehicle {
     })
   }
 
-  /** Monsterstruck / kamion / tank: boost při plynu; žluté kužely při Shift nebo Tab. */
+  /** Plameny jen při Shiftu. Rychlost nad strop řeší shiftBoost, ne plyn. */
   private applyMonsterTurbo(dt: number, controls: VehicleControls): void {
     if (!this.isMonsterFamily()) {
       this.setTurboInput(0, dt, false)
       return
     }
-    this.setTurboInput(controls.throttle, dt, true)
     const shiftHeld = (controls.push ?? 0) > 0.5
-    const tabHeld = (controls.tab ?? 0) > 0.5
-    if (shiftHeld || tabHeld) {
-      this.syncTurboVisual(Math.max(this.turboAmount, shiftHeld ? 0.75 : 0.55))
-    } else {
-      this.syncTurboVisual(0)
-    }
+    this.setTurboInput(shiftHeld ? 1 : 0, dt, false)
+    this.syncTurboVisual(shiftHeld ? Math.max(this.turboAmount, 0.75) : 0)
   }
 
   /** Cílový násobek cruise při plném Shiftu. */
   private shiftBoostMult(): number {
-    if (this.isMonsterFamily()) return 1.56
+    if (this.kind === 'tank') return 1.2
+    if (this.kind === 'truck') return 1.35
+    if (this.kind === 'humvee') return 1.5
+    if (this.kind === 'buggy') return 1.65
+    if (this.kind === 'monster') return 1.8
     if (this.kind === 'kroska' || this.kind === 'enduro') return 1.3
     if (this.isMotoKind()) return 1.1
     if (this.isBoardKind()) return fsShiftBoostMult(this.kind)
@@ -701,37 +741,8 @@ export class Vehicle {
   }
 
   /**
-   * Tab/Alt: plynulé zrychlení ~2 s.
-   * Skate +45 %, kolo +30 %. Animaci šlapání/odrážení řeší updateBoardCadence.
-   */
-  private applySkateTabBoost(dt: number, holding: boolean): void {
-    if (!this.isBoardKind()) return
-    if (!holding) {
-      this.tabHold = 0
-      this.tabBase = 0
-      this.tabBoostAmount = Math.max(0, this.tabBoostAmount - dt * 3.5)
-      return
-    }
-    const sign = Math.sign(this.physics.speed || 1) || 1
-    const abs = Math.abs(this.physics.speed)
-    const cruise = Math.max(8, this.physics.maxSpeedAbs)
-    // Zamkni base jen na začátku držení — žádný feedback loop
-    if (this.tabBase < 0.5) {
-      this.tabBase = Math.max(abs, cruise * 0.65)
-    }
-    this.tabHold = Math.min(2, this.tabHold + dt)
-    const u = this.tabHold / 2
-    const smooth = u * u * (3 - 2 * u)
-    this.tabBoostAmount = Math.min(1, 0.35 + smooth * 0.65)
-    const core = freestyleKindOf(this.kind)
-    const gain = core === 'bike' ? 0.3 : core === 'skates' ? 0.38 : 0.45
-    const target = this.tabBase * (1 + gain * smooth) * sign
-    this.physics.speed += (target - this.physics.speed) * (1 - Math.exp(-5.2 * dt))
-  }
-
-  /**
    * FS board: v základu pořád šlape / odráží / bruslí.
-   * Tab/Alt = 3× kadence. Při triku nebo pádu animace stojí.
+   * Při triku nebo pádu animace stojí.
    */
   private updateBoardCadence(dt: number, tabHeld: boolean, locked: boolean): void {
     if (!this.isBoardKind()) return
@@ -807,14 +818,26 @@ export class Vehicle {
 
     if (this.trickT >= this.trickDur) {
       if (this.trickDef) {
-        this.trickPoints += this.trickDef.points
-        this.lastTrickLabel = `${this.trickDef.letter} · ${this.trickDef.nameCs} +${this.trickDef.points}`
+        const list = freestyleList(this.kind)
+        const durs = list.map((tr) => tr.dur)
+        const lo = Math.min(...durs)
+        const hi = Math.max(...durs)
+        const span = hi - lo
+        const trickMult = span > 0.05 ? 1 + (this.trickDef.dur - lo) / span : 1
+        const pts = Math.round(this.trickDef.points * this.fsPopScale * trickMult * 10) / 10
+        this.trickPoints += pts
+        this.lastTrickLabel = `${this.trickDef.letter} · ${this.trickDef.nameCs} +${pts}`
       }
       this.trick = 'none'
       this.trickDef = null
       this.trickT = 0
       this.trickDur = 0
-      if (!this.rampAirborne) this.airY = 0
+      if (this.rampHoldForTrick) {
+        this.rampHoldForTrick = false
+        this.rampAirborne = false
+        this.rampVy = 0
+        this.airY = 0
+      } else if (!this.rampAirborne) this.airY = 0
       this.trickBody = { pitch: 0, roll: 0, yaw: 0 }
       this.resetBoardPivot()
       this.resetOlliePose()
@@ -825,7 +848,7 @@ export class Vehicle {
     this.trick = def.id
     this.trickDef = def
     this.trickT = 0
-    this.trickDur = def.dur
+    this.trickDur = def.dur * this.fsPopScale
     this.lastTrickLabel = `${def.letter} · ${def.nameCs}`
     const boost = def.difficulty <= 2 ? 3.5 : 2.2
     this.physics.speed += boost * Math.sign(this.physics.speed || 1)
@@ -863,7 +886,7 @@ export class Vehicle {
   private applyTrickAnimation(u: number): void {
     const def = this.trickDef
     if (!def) return
-    const pose = evalTrickAnim(u, def.spin, def.peak, def.difficulty)
+    const pose = evalTrickAnim(u, def.spin, def.peak * this.fsPopScale, def.difficulty)
     const core = freestyleKindOf(this.kind)
     // Prvních ~0.5 s: realistický startup (crouch; skate + kick předku)
     const st = Math.min(1, this.trickT / 0.5)
@@ -1329,8 +1352,7 @@ export class Vehicle {
   }
 
   syncMesh(dt = 1 / 60): void {
-    const board = this.isBoardKind()
-    const rideH = board ? 0.62 : 0.2
+    const rideH = this.rideContact
     const air = this.airY
     this.mesh.position.set(this.physics.x, this.groundY + rideH + air, this.physics.z)
     this.mesh.rotation.order = 'YXZ'
@@ -1338,6 +1360,7 @@ export class Vehicle {
     this.mesh.rotation.x = this.pitch - this.wheeliePitch + this.trickBody.pitch
     // roll z lean + trik se sčítá níže
 
+    const board = this.isBoardKind()
     let targetLean: number
     if (this.isMotoKind()) {
       const maxLean = (70 * Math.PI) / 180
@@ -1373,8 +1396,8 @@ export class Vehicle {
   }
 
   /**
-   * Tahač: přívěs ve stopě hitchi (follow-the-leader).
-   * Náprava drží délku za točnicí a míří na ni — žádné umělé „kývání“.
+   * Tahač: náprava zůstává ve světě na stopě, točnice ji táhne.
+   * Točnice je stejný bod jako na modelu (z = 0.05), délka je k nápravám přívěsu.
    */
   private syncTrailerJoint(_dt: number): void {
     if (this.kind !== 'truck') return
@@ -1400,16 +1423,15 @@ export class Vehicle {
     if (dx * dx + dz * dz > 1e-6) {
       this.trailerHeading = Math.atan2(dx, dz)
     }
+    let rel = this.trailerHeading - p.heading
+    if (!Number.isFinite(rel)) rel = 0
+    rel = Math.atan2(Math.sin(rel), Math.cos(rel))
+    rel = clamp(rel, -1.15, 1.15)
+    this.trailerHeading = p.heading + rel
     const tfx = Math.sin(this.trailerHeading)
     const tfz = Math.cos(this.trailerHeading)
     this.trailerAxleX = hitchX - tfx * trailerLen
     this.trailerAxleZ = hitchZ - tfz * trailerLen
-
-    let rel = this.trailerHeading - p.heading
-    if (!Number.isFinite(rel)) rel = 0
-    rel = ((rel + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI
-    if (rel <= -Math.PI) rel += Math.PI * 2
-    rel = clamp(rel, -1.05, 1.05)
 
     this.mesh.traverse((obj) => {
       if (!(obj instanceof THREE.Group) || !obj.userData.truckTrailer) return

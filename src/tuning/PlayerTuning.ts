@@ -7,6 +7,8 @@ export type PlayerTuningValues = {
   grip: number
   steer: number
   lightness: number
+  /** FS výskok — délka triku, body, výška (±15 % jako ostatní). */
+  pop: number
 }
 
 /** Stupnice slideru 0–10 (10 kroků od nuly) — solo garáž. */
@@ -15,8 +17,8 @@ export const TUNING_MAX = 10
 export const CHAMP_TUNING_MAX = 5
 /** Neutrál uprostřed — 0 = −15 %, 10 = +15 %. */
 export const TUNING_NEUTRAL = 5
-/** Rozpočet = 6× neutrál; vytáhneš jedno jen když jiné snížíš. */
-export const TUNING_BUDGET = TUNING_NEUTRAL * 6
+/** Rozpočet = 7× neutrál (race ignoruje pop; FS má výskok). */
+export const TUNING_BUDGET = TUNING_NEUTRAL * 7
 
 export const DEFAULT_PLAYER_TUNING: PlayerTuningValues = {
   power: TUNING_NEUTRAL,
@@ -25,6 +27,7 @@ export const DEFAULT_PLAYER_TUNING: PlayerTuningValues = {
   grip: TUNING_NEUTRAL,
   steer: TUNING_NEUTRAL,
   lightness: TUNING_NEUTRAL,
+  pop: TUNING_NEUTRAL,
 }
 
 /** Šamp start: vše na 0. */
@@ -35,6 +38,7 @@ export const DEFAULT_CHAMP_TUNING: PlayerTuningValues = {
   grip: 0,
   steer: 0,
   lightness: 0,
+  pop: 0,
 }
 
 /** Champ 0–5 → solo 0–10 (pro `tuningMult` / fyziku). */
@@ -48,6 +52,7 @@ export function champTuningToSolo(vals: PlayerTuningValues): PlayerTuningValues 
     grip: map(vals.grip),
     steer: map(vals.steer),
     lightness: map(vals.lightness),
+    pop: map(vals.pop),
   }
 }
 
@@ -90,7 +95,19 @@ export function tuningMult(level: number): number {
 }
 
 export function tuningSum(vals: PlayerTuningValues): number {
-  return vals.power + vals.brakes + vals.downforce + vals.grip + vals.steer + vals.lightness
+  return (
+    vals.power +
+    vals.brakes +
+    vals.downforce +
+    vals.grip +
+    vals.steer +
+    vals.lightness +
+    (vals.pop ?? TUNING_NEUTRAL)
+  )
+}
+
+export function fsPopMult(vals: PlayerTuningValues): number {
+  return tuningMult(vals.pop ?? TUNING_NEUTRAL)
 }
 
 /** Migrace starého 0–100 tuningu → 0–10. */
@@ -101,10 +118,14 @@ export function normalizeTuning(raw?: Partial<PlayerTuningValues> | null): Playe
   const looksLegacy = sample.some((n) => n > TUNING_MAX)
   for (const k of TUNE_KEYS) {
     let v = Number(raw[k])
-    if (!Number.isFinite(v)) continue
+    if (!Number.isFinite(v)) {
+      if (k === 'pop') out.pop = TUNING_NEUTRAL
+      continue
+    }
     if (looksLegacy) v = Math.round(v / 10)
     out[k] = Math.max(0, Math.min(TUNING_MAX, Math.round(v)))
   }
+  if (!Number.isFinite(out.pop)) out.pop = TUNING_NEUTRAL
   // Seříznout rozpočet
   let overflow = tuningSum(out) - TUNING_BUDGET
   if (overflow > 0) {

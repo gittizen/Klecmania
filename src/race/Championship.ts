@@ -1,4 +1,5 @@
 import { GAME_STORAGE_NS } from '../input/KeyBindings'
+import { loadOrCreatePlayerName } from '../ui/PlayerName'
 import { TRACKS } from '../track/TrackDefs'
 import type { VehicleKind } from '../track/TrackDefs'
 import { DIFFICULTIES, type DifficultyId } from '../ai/Difficulty'
@@ -83,10 +84,9 @@ export function championshipSchedule(
   _pool: ChampTrackPool = 'half',
   season = 1,
 ): { trackId: string; reverse: boolean }[] {
-  const qualId = championshipQualTrackId()
-  // Kval = klecanek F → první závod sezóny nesmí být stejná trať stejným směrem.
+  const qualId = CHAMPIONSHIP_TRACKS[0]
+  // Kvalifikační mapa jen v Q — v kalendáři sezóny chybí.
   const tracks = CHAMPIONSHIP_TRACKS.filter((id) => id !== qualId)
-  tracks.push(...CHAMPIONSHIP_TRACKS.filter((id) => id === qualId))
   const wantReverse = Math.max(1, Math.round(season)) % 2 === 0
   const out: { trackId: string; reverse: boolean }[] = []
   for (const trackId of tracks) {
@@ -168,19 +168,36 @@ export function startOrderFromPlaces(
   return entries.map((e) => e.slot)
 }
 
-/**
- * Kvalifikace: vždy Do Klecánek (F) — FS už nejezdí Plácek.
- */
-export function championshipQualTrackId(_branch?: VehicleBranch): string {
-  return 'klecanek'
+/** FS kvalifikace = Plácek, race větev = 1. trať sezóny. */
+export function championshipQualTrackId(
+  branch?: VehicleBranch,
+  _league: ChampLeague = 'baby',
+  _pool: ChampTrackPool = 'half',
+  season = 1,
+): string {
+  if (branch === 'freestyle') return 'placek'
+  void season
+  return CHAMPIONSHIP_TRACKS[0] ?? 'klecanek'
 }
 
-/** @deprecated FS už nemá časový limit na Plácku — kvalifikace je 1 kolo jako ostatní. */
+/** Časový limit FS kvalifikace na Plácku. */
 export const CHAMP_FS_QUAL_MS = 60_000
 
-/** FS kvalifikace na Plácku zrušena. */
-export function isChampFsQual(_career: ChampCareer): boolean {
-  return false
+export function isChampFsQual(career: ChampCareer): boolean {
+  return !career.qualified && career.branch === 'freestyle'
+}
+
+/** Směr kvalifikace (race = jako 1. závod sezóny; FS Plácek = dopředu). */
+export function championshipQualReverse(career: ChampCareer): boolean {
+  if (isChampFsQual(career)) return false
+  const trackId = championshipQualTrackId(
+    career.branch,
+    career.league,
+    career.trackPool,
+    career.season,
+  )
+  const wantReverse = Math.max(1, Math.round(career.season)) % 2 === 0
+  return Boolean(wantReverse && championshipTrackIsLoop(trackId))
 }
 
 export function isChampQualifying(career: ChampCareer): boolean {
@@ -210,10 +227,22 @@ const RACE_AI_FIRST = [
   'Adam', 'Tomáš', 'Jakub', 'Martin', 'Petr', 'Honza', 'David', 'Lukáš',
   'Eva', 'Klára', 'Tereza', 'Nina', 'Sara', 'Michaela', 'Veronika', 'Bára',
 ]
-const RACE_AI_LAST = [
+const RACE_AI_LAST_M = [
   'Novák', 'Svoboda', 'Dvořák', 'Černý', 'Procházka', 'Kučera', 'Veselý', 'Horák',
   'Němec', 'Pokorný', 'Hájek', 'Král', 'Beneš', 'Fiala', 'Sedláček', 'Urban',
 ]
+const RACE_AI_LAST_F = [
+  'Nováková', 'Svobodová', 'Dvořáková', 'Černá', 'Procházková', 'Kučerová', 'Veselá',
+  'Horáková', 'Němcová', 'Pokorná', 'Hájková', 'Králová', 'Benešová', 'Fialová',
+  'Sedláčková', 'Urbanová',
+]
+const RACE_AI_FEMALE = new Set([
+  'Eva', 'Klára', 'Tereza', 'Nina', 'Sara', 'Michaela', 'Veronika', 'Bára',
+])
+
+function czSurnameFor(first: string, lastM: string, lastF: string): string {
+  return RACE_AI_FEMALE.has(first) ? lastF : lastM
+}
 const FS_AI_NAMES = [
   'Ghost Lane', 'Kerb Kid', 'Night Rail', 'Alley Fox', 'Spray King', 'Roof Rat',
   'Curb Wolf', 'Neon Thief', 'Block Boss', 'Grind Fox', 'Backside Vic', 'Kickflip Kay',
@@ -237,11 +266,12 @@ export function generateChampRivalNames(branch: VehicleBranch): [string, string,
     return [pool[0]!, pool[1]!, pool[2]!]
   }
   const firsts = shuffleInPlace([...RACE_AI_FIRST])
-  const lasts = shuffleInPlace([...RACE_AI_LAST])
+  const lastsM = shuffleInPlace([...RACE_AI_LAST_M])
+  const lastsF = shuffleInPlace([...RACE_AI_LAST_F])
   return [
-    `${firsts[0]} ${lasts[0]}`,
-    `${firsts[1]} ${lasts[1]}`,
-    `${firsts[2]} ${lasts[2]}`,
+    `${firsts[0]} ${czSurnameFor(firsts[0]!, lastsM[0]!, lastsF[0]!)}`,
+    `${firsts[1]} ${czSurnameFor(firsts[1]!, lastsM[1]!, lastsF[1]!)}`,
+    `${firsts[2]} ${czSurnameFor(firsts[2]!, lastsM[2]!, lastsF[2]!)}`,
   ]
 }
 
@@ -1335,7 +1365,14 @@ export function championshipTrackId(
 ): string | null {
   if (arg && 'branch' in arg) {
     const career = arg
-    if (!career.qualified) return championshipQualTrackId(career.branch)
+    if (!career.qualified) {
+      return championshipQualTrackId(
+        career.branch,
+        career.league,
+        career.trackPool,
+        career.season,
+      )
+    }
     const total = championshipTotalRounds(career.league, career.trackPool, career.season)
     if (career.done || career.round >= total) return null
     return (
@@ -1348,7 +1385,7 @@ export function championshipTrackId(
 }
 
 export function championshipReverse(career: ChampCareer): boolean {
-  if (!career.qualified) return false
+  if (!career.qualified) return championshipQualReverse(career)
   const total = championshipTotalRounds(career.league, career.trackPool, career.season)
   if (career.done || career.round >= total) return false
   return (
@@ -1375,8 +1412,20 @@ export function championshipProgressLabel(
 }
 
 /** Sezónní závod (ne kvalifikace): postup jen při 1.–2. místě. */
+/** Každý dojetý závod posune kalendář. Postup do další sezóny řeší tabulka. */
 export function champPlaceAdvances(place: number): boolean {
-  return place >= 1 && place <= 2
+  return place >= 1 && place <= 4
+}
+
+/** Místo hráče v tabulce sezóny (1 = nejvíc bodů). */
+export function playerSeasonPlace(career: ChampCareer): number {
+  const dp = career.driverPoints ?? [career.points, 0, 0, 0]
+  const mine = dp[0] ?? 0
+  let better = 0
+  for (let i = 1; i < 4; i++) {
+    if ((dp[i] ?? 0) > mine) better++
+  }
+  return better + 1
 }
 
 /**
@@ -1425,13 +1474,14 @@ export function recordRoundFinish(
   if (career.done) return { career, advanced: false }
 
   // Kvalifikace: bez bodů / výhry / bez zápisu do results (kalendář = jen sezóna).
-  // Po kvalu vždy znovu Cena + obtížnost. S1 navíc jméno; S2+ jméno zůstává.
+  // Po kvalu znovu Cena + obtížnost. Jméno je z profilu, znovu se neptáme.
   if (!career.qualified) {
     career.qualified = true
     career.leagueChosen = false
     career.seriesChosen = false
     career.setupComplete = false
-    if (!career.nameChosen) career.nameChosen = false
+    career.nameChosen = true
+    if (!career.playerName?.trim()) career.playerName = loadOrCreatePlayerName()
     if (!career.rivalNames) career.rivalNames = generateChampRivalNames(career.branch)
     if (typeof career.rivalLookSalt !== 'number') {
       career.rivalLookSalt = generateChampRivalLookSalt()
@@ -1617,6 +1667,8 @@ export type SeasonCompleteInfo = {
   nextSeason: number | null
   /** Dokončena sezóna na superHard → „pokořil Klecany“. */
   conquered: boolean
+  /** Mimo top 2 v tabulce — stejná sezóna znovu, bez další. */
+  replaySeason?: boolean
 }
 
 /** Další sezóna ze stavu právě dokončené (cash už včetně purse). */
@@ -1670,6 +1722,20 @@ export function startNextSeasonFromCareer(
   return career
 }
 
+/** Stejná sezóna znovu: kalendář a body od nuly, garáž a cash zůstanou. */
+export function replayChampSeason(career: ChampCareer): ChampCareer {
+  career.round = 0
+  career.results = []
+  career.points = 0
+  career.driverPoints = [0, 0, 0, 0]
+  career.done = false
+  career.qualified = true
+  career.nameChosen = true
+  career.roundCashPaid = 0
+  saveCareer(career)
+  return career
+}
+
 export function completeSeasonAndPrepareNext(career: ChampCareer): SeasonCompleteInfo {
   if (!career.done) {
     career.done = true
@@ -1695,6 +1761,17 @@ export function completeSeasonAndPrepareNext(career: ChampCareer): SeasonComplet
     saveCareer(career)
   }
   const slot = champSlotKey(career.branch, career.league)
+  if (playerSeasonPlace(career) > 2) {
+    return {
+      tier,
+      purse,
+      cashCarry: 0,
+      unlockedSeason2: Boolean(meta.season2Unlocked[slot]),
+      nextSeason: null,
+      conquered: false,
+      replaySeason: true,
+    }
+  }
   // „Pokořil Klecany“ až po dokončení S2 na superHard — S1→S2 musí jít vždy dál.
   const conquered = career.difficulty === 'superHard' && career.season >= 2
   if (career.season === 1) {

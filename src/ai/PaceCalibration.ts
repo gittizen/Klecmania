@@ -27,17 +27,17 @@ export type PaceCalStore = {
 }
 
 /**
- * Střední obtížnost = hráčovo tempo.
- * Slot AI: 1. +5 %, 2. 100 %, 3. −20 % (už v AiDriver).
- * Ostatní obtížnosti = speedScale z Difficulty.ts.
+ * Střední obtížnost = hráčovo tempo (kotva pro AI).
+ * Slot AI: +3 % / +6 % / +9 % pomalejší než kotva (AiDriver SLOT_SPEED).
+ * Obtížnosti = speedScale z Difficulty.ts (±15 % / krok).
  *
  * Per-peklostroj: tempo × (cap(kind) / cap(street)) —
  * RaceRoom / GT styl: baseline z jedné třídy, zbytek přes poměr stropů.
  * @see https://www.simwiki.net/wiki/Automatic_AI_-_Performance-based_Dynamic_AI_Scaling
  * @see https://www.gamedeveloper.com/design/how-forza-s-drivatar-actually-works
  */
-/** lead = 10 % rychlejší než hráčův čas (čas ×0.9) */
-export const PACE_SLOT = { lead: 1 / 0.9, mid: 1.0, pack: 0.8 } as const
+/** AI sloty 0–2: delší čas o 3 / 6 / 9 % než hráč (rychlost × 1/1.0x). */
+export const PACE_SLOT = { s0: 1 / 1.03, s1: 1 / 1.06, s2: 1 / 1.09 } as const
 export const PACE_BOOST = 4 * 1.1 * 1.1
 
 function loadStore(): PaceCalStore {

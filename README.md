@@ -7,11 +7,12 @@ Built by [@gittizen](https://github.com/gittizen) · **16+**
 | | |
 |--|--|
 | **Play** | [klecmania.netlify.app](https://klecmania.netlify.app/) |
-| **This release (0.3)** | [gittizen.github.io/vertex-gp/0.3/](https://gittizen.github.io/vertex-gp/0.3/) |
+| **This release (0.4)** | [gittizen.github.io/vertex-gp/0.4/](https://gittizen.github.io/vertex-gp/0.4/) |
 | **Version hub** | [gittizen.github.io/vertex-gp](https://gittizen.github.io/vertex-gp/) |
 
 ```text
-0.3  KlecMania — career, setup, WebP menu   ← current
+0.4  KlecMania — name, seasons, no drift brake   ← current
+0.3  KlecMania — career, setup, WebP menu
 0.2  Klec GP — brand / freestyle
 0.1  Vertex GP — engine start
 ```

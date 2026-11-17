@@ -58,6 +58,8 @@ export class Hud {
     qual?: boolean
     fsQual?: boolean
     place?: number
+    /** Místo v tabulce sezóny, když je sezóna dojetá. */
+    seasonPlace?: number
     /** false = musí opakovat trať (3.+) */
     advanced?: boolean
   } | null = null
@@ -266,6 +268,7 @@ export class Hud {
       qual?: boolean
       fsQual?: boolean
       place?: number
+      seasonPlace?: number
       advanced?: boolean
     } | null,
   ): void {
@@ -595,7 +598,9 @@ export class Hud {
     }
 
     if (race.phase === 'finished') {
-      const fs = race.standings.some((s) => s.vehicle.freestyleOn)
+      const fs = race.standings.some(
+        (s) => s.vehicle.info.isPlayer && s.vehicle.isBoardKind(),
+      )
       const driftComp = this.competition === 'driftScore'
       const scored = race.standings.map((s) => {
         const placePts = placePoints(s.place)
@@ -637,7 +642,9 @@ export class Hud {
             .filter(Boolean)
             .join(' ')
           const time = s.vehicle.finished ? formatTime(s.vehicle.finishTime) : '—'
-          const tag = s.vehicle.info.isPlayer ? '' : ` · ${s.vehicle.info.team}`
+          const tag = s.vehicle.info.isPlayer
+            ? ''
+            : ` · ${t(`vehicle.${s.vehicle.kind}`)}`
           const fsLine = fs
             ? ` · FS ${row.total} (triky ${row.trickPts} + čas/místo ${Math.round(row.placePts * 0.35)})`
             : driftComp
@@ -651,13 +658,7 @@ export class Hud {
       const standingPlayer = race.standings.find((s) => s.vehicle.info.isPlayer)
       const playerTrickPts = standingPlayer?.vehicle.trickPoints ?? 0
       const champLine = champ?.qual
-        ? `<p class="overlay-hint">${t(champ.fsQual ? 'hud.champQualFs' : 'hud.champQual')}</p>${
-            !champ.fsQual && (champ.place ?? place) === 1
-              ? `<p class="overlay-hint">${t('hud.champQualFast')}</p>`
-              : ''
-          }${
-            champ.fsQual ? `<p class="overlay-hint">FS ${playerTrickPts}</p>` : ''
-          }<p class="overlay-hint">${t('hud.champQualNext')}</p>`
+        ? ''
         : champ
           ? `<p class="overlay-hint">${t('hud.champRound', {
               progress: champ.progress,
@@ -701,9 +702,12 @@ export class Hud {
               : `${retryPreferred}
             ${garageBtn}`
             : champ?.done
-              ? `${retryGhost}
-            ${garageBtn}
-            <button type="button" class="menu-start finish-cta-preferred" id="btn-menu">${t('hud.champDone')}</button>`
+              ? `${
+                  (champ.seasonPlace ?? 1) <= 2
+                    ? `<button type="button" class="menu-start finish-cta-preferred" id="btn-champ-next">${t('champ.nextSeason')}</button>`
+                    : `<button type="button" class="menu-start finish-cta-preferred" id="btn-champ-next">${t('champ.replaySeason')}</button>`
+                }
+            <button type="button" class="btn-ghost" id="btn-menu">${t('hud.menuHome')}</button>`
               : `${retryPreferred}
             ${menuBtn}`
       const placeTier = place <= 1 ? 'p1' : place === 2 ? 'p2' : place === 3 ? 'p3' : 'p4'
@@ -725,11 +729,14 @@ export class Hud {
           : champ
             ? ` · ${t('comp.championship')}`
             : ''
+      const kicker = champ?.qual
+        ? ''
+        : `<p class="pause-kicker finish-kicker">${t('hud.results')}${modeBit}</p>`
       this.overlay.innerHTML = `
         <div class="overlay-card pause-card overlay-finish overlay-finish--${placeTier}">
           ${burst}
           <header class="pause-card-head finish-hero">
-            <p class="pause-kicker finish-kicker">${t('hud.results')}${modeBit}</p>
+            ${kicker}
             ${medalHtml}
             <p class="overlay-winner">${place >= 4 ? t('hud.placeConsolation') : t(placeKey)}</p>
             <p class="finish-time">${timeStr}${extra}</p>
@@ -866,7 +873,7 @@ export class Hud {
 function pauseActionsFor(kind: VehicleKind): BindAction[] {
   const actions: BindAction[] = ['throttle', 'brake', 'steerLeft', 'steerRight', 'shiftUp', 'shiftDown']
   if (isFsBoardKind(kind)) {
-    actions.push('push', 'tab')
+    actions.push('push')
   } else if (
     kind === 'monster' ||
     kind === 'truck' ||
@@ -874,7 +881,7 @@ function pauseActionsFor(kind: VehicleKind): BindAction[] {
     kind === 'buggy' ||
     kind === 'humvee'
   ) {
-    actions.push('push', 'tab')
+    actions.push('push')
   } else if (kind === 'moto' || kind === 'harley' || kind === 'kroska' || kind === 'naked' || kind === 'enduro') {
     actions.push('push')
   }

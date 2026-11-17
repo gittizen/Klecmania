@@ -49,12 +49,12 @@ const TONE_MIGRATE: Record<string, MenuTone> = {
   violet: 'calendar',
 }
 
-/** Default: Klecany + bohaté dekorace. */
+/** Default: vesnické Klecany (id cesko — fotka polí) + bohaté dekorace. */
 export const DEFAULT_ATMOSPHERE: AtmosphereSettingsValues = {
   fog: 'normal',
   decor: 'rich',
   light: 'normal',
-  tone: 'klecany',
+  tone: 'cesko',
   calendarPack: 'classic',
 }
 
@@ -98,9 +98,22 @@ export function loadAtmosphereSettings(): AtmosphereSettingsValues {
       decor = parsed.denseDecor ? 'rich' : 'simple'
     }
     const light = migrateLight(parsed.light)
-    const tone = migrateTone(parsed.tone)
+    let tone = migrateTone(parsed.tone)
     const calendarPack = migrateCalendarPack(parsed.calendarPack)
-    return { fog, decor, light, tone, calendarPack }
+    const next = { fog, decor, light, tone, calendarPack }
+    // Jednou: názvy Klecany/Česko seděly na opačných fotkách — drž vybraný název, fotku vyměň.
+    const swapFlag = 'klecgp.tone-name-swap-v1'
+    try {
+      if (!localStorage.getItem(swapFlag)) {
+        if (next.tone === 'klecany') next.tone = 'cesko'
+        else if (next.tone === 'cesko') next.tone = 'klecany'
+        localStorage.setItem(swapFlag, '1')
+        saveAtmosphereSettings(next)
+      }
+    } catch {
+      /* private mode */
+    }
+    return next
   } catch {
     return { ...DEFAULT_ATMOSPHERE }
   }

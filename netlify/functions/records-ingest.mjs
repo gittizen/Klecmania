@@ -53,10 +53,11 @@ export default async (req) => {
   const trackId = String(body.trackId || '').slice(0, 32)
   const vehicle = String(body.vehicle || '').slice(0, 24)
   const bestTimeMs = Number(body.bestTimeMs) || 0
+  const bestLapMs = Number(body.bestLapMs) || bestTimeMs
   const bestFsScore = Number(body.bestFsScore) || 0
   const bestTrickPts = Number(body.bestTrickPts) || 0
-  const laps = Math.max(1, Math.min(69, Math.round(Number(body.laps) || 1)))
-  const immortal = !!body.immortal
+  const laps = Math.max(1, Math.min(9, Math.round(Number(body.laps) || 1)))
+  if (body.immortal) return cors(JSON.stringify({ error: 'immortal' }), 400)
   const at = Number(body.at) || Date.now()
 
   if (!player || !trackId || !vehicle) {
@@ -83,19 +84,18 @@ export default async (req) => {
       e.player === player &&
       e.trackId === trackId &&
       e.vehicle === vehicle &&
-      (Math.max(1, Math.round(Number(e.laps) || 1)) === laps) &&
-      !!e.immortal === immortal,
+      Math.max(1, Math.round(Number(e.laps) || 1)) === laps,
   )
   const row = {
     player,
     trackId,
     vehicle,
     bestTimeMs,
+    bestLapMs,
     bestFsScore,
     bestTrickPts,
     laps,
     at,
-    immortal,
   }
   if (idx >= 0) {
     const cur = board.entries[idx]

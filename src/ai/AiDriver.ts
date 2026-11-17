@@ -8,12 +8,10 @@ import { catalogMaxKmh, speedCapMultFor } from '../vehicle/VehicleProfiles'
 import { isFsBoardKind } from '../vehicle/FsKinds'
 
 /**
- * Rychlostní násobiče slotů (slot 0 = hráč).
- * targetPaceMs = čas 2. jezdce (medium, street).
- * 1. jezdec = o 10 % rychlejší než ten čas (čas × 0.9 → rychlost × 1/0.9).
- * 3. jezdec = −20 %.
+ * targetPaceMs = hráčovo tempo (střední); sloty AI 0–2 o 3 / 6 / 9 % pomalejší.
  */
-const SLOT_SPEED = [1, 1 / 0.9, 1.0, 0.8]
+const SLOT_SPEED = [1 / 1.03, 1 / 1.06, 1 / 1.09]
+const LEAN_RAMP_SEC = 1.5
 /** Kompenzace zatáček + náběhu, ať průměrné tempo ≈ cíl */
 const CORNER_COMP = 1.34
 const PACE_BOOST = 4 * 1.1 * 1.1
@@ -86,7 +84,7 @@ export function launchFeelFor(kind: VehicleKind): LaunchFeel {
 
 /**
  * AI po racing line.
- * targetPaceMs = cílový čas do cíle / kola pro 2. AI na střední (auto).
+ * targetPaceMs = kotva z hráče na střední obtížnosti (normal).
  */
 export class AiDriver {
   private readonly slot: number
@@ -99,6 +97,8 @@ export class AiDriver {
   private paceDebt = 0
   /** Vyhlazený náklon (zatáčka + výjezd) — nešpičkuje hned a nesrovná se okamžitě. */
   private leanSmooth = 0
+  /** Držení v zatáčce — náklon + tempo rampují do LEAN_RAMP_SEC. */
+  private leanHoldSec = 0
   /**
    * Sezónní forma (kariérní ramp 0.9–1): pod 1 = méně agresivní, víc chyb.
    * Nikdy nezvedá tempo nad `difficulty.speedScale` / hardCap vozidla.
@@ -136,6 +136,7 @@ export class AiDriver {
     this.pace = 0
     this.paceDebt = 0
     this.leanSmooth = 0
+    this.leanHoldSec = 0
     this.fsTricksThisLap = 0
     this.fsLapIndex = -1
     this.fsTrickCd = 0
@@ -163,6 +164,9 @@ export class AiDriver {
     const cornerFar = cornerFactor(track, wrap(t + 0.07), loop)
     // Brzdění do zatáčky — výhled ano; náklon bere spíš „teď + těsně za“
     const corner = Math.max(cornerNow, cornerMid * 0.9, cornerFar * 0.7)
+    if (corner > 0.12) this.leanHoldSec = Math.min(LEAN_RAMP_SEC, this.leanHoldSec + dt)
+    else this.leanHoldSec = Math.max(0, this.leanHoldSec - dt * 2.2)
+    const leanRamp = Math.min(1, this.leanHoldSec / LEAN_RAMP_SEC)
 
     const slotSpeed = SLOT_SPEED[this.slot] ?? 1
     const diffScale = Math.max(0.2, this.difficulty.speedScale)
@@ -207,12 +211,15 @@ export class AiDriver {
     // startFrac jen v rámci hardCap — AI nestartuje nad maxem vozidla.
     const launchEase = 1 - Math.pow(1 - this.launch, 2.15)
     // Nižší forma = víc brzdí do zatáčky (chyby / opatrnost).
-    const cornerSlow = 1 - corner * (0.4 + (1 - form) * 0.14)
+    const sharp = Math.max(0, corner - 0.16)
+    const cornerSlow =
+      (1 - corner * (0.4 + (1 - form) * 0.14) - sharp * 0.45) * (0.94 + 0.06 * leanRamp)
     const launchFrac = Math.min(1, startFrac + (1 - startFrac) * launchEase)
-    let target = Math.min(hardCap, cruise * launchFrac) * Math.max(0.38, cornerSlow)
+    const cornerFloor = sharp > 0 ? 0.26 : 0.38
+    let target = Math.min(hardCap, cruise * launchFrac) * Math.max(cornerFloor, cornerSlow)
 
     // Ideální tempo (okamžitý cruise) vs reálný target → dluh vzdálenosti
-    const ideal = cruise * Math.max(0.38, cornerSlow)
+    const ideal = cruise * Math.max(cornerFloor, cornerSlow)
     if (this.launch < 1 || prevLaunch < 1) {
       this.paceDebt += Math.max(0, (ideal - target) * dt)
     }
@@ -255,15 +262,14 @@ export class AiDriver {
     const leanCorner = Math.max(cornerNow * 1.05, cornerMid * 0.55, cornerExit * 0.85)
     const turn = turnSign(track, t, loop)
     const bike = vehicle.wantsBikeLean()
-    const leanAmt = leanCorner * Math.min(1.35, this.pace / 40)
+    const leanAmt = leanCorner * Math.min(1.35, this.pace / 40) * (0.55 + 0.45 * leanRamp)
     const leanDir = bike ? -turn : turn
     const leanTarget = leanDir * leanAmt
     // Asymetrie: do náklonu rychleji, výjezd / srovnání pomaleji (hlavně moto)
     const rising = Math.abs(leanTarget) > Math.abs(this.leanSmooth)
-    const leanTau = bike ? (rising ? 0.22 : 0.72) : rising ? 0.18 : 0.35
+    const leanTau = bike ? (rising ? 0.32 : 0.85) : rising ? 0.28 : 0.48
     const leanK = 1 - Math.exp(-dt / leanTau)
     this.leanSmooth += (leanTarget - this.leanSmooth) * leanK
-
     vehicle.physics.angularVel = this.leanSmooth * (bike ? 1.15 : 0.55)
     vehicle.physics.latVel = this.leanSmooth * this.pace * (bike ? 0.08 : 0.03)
 
@@ -412,9 +418,10 @@ function cornerFactor(track: Track, t: number, loop: boolean): number {
 }
 
 function turnSign(track: Track, t: number, loop: boolean): number {
-  const wrap = (u: number) => (loop ? ((u % 1) + 1) % 1 : Math.min(0.999, u))
-  const a = track.sample(t)
-  const b = track.sample(wrap(t + 0.05))
-  const cross = a.tangent.x * b.tangent.z - a.tangent.z * b.tangent.x
+  const wrap = (u: number) =>
+    loop ? ((u % 1) + 1) % 1 : Math.max(0, Math.min(0.999, u))
+  const behind = track.sample(wrap(t - 0.01))
+  const ahead = track.sample(wrap(t + 0.012))
+  const cross = behind.tangent.x * ahead.tangent.z - behind.tangent.z * ahead.tangent.x
   return Math.sign(cross) || 0
 }

@@ -17,32 +17,32 @@ export const DIFFICULTIES: DifficultyDef[] = [
   {
     id: 'superEasy',
     label: 'Super lehká',
-    blurb: 'AI ~40 % pomalejší než střední',
-    speedScale: 0.6,
+    blurb: '',
+    speedScale: 0.7,
   },
   {
     id: 'easy',
     label: 'Lehká',
-    blurb: 'AI o 25 % pomalejší než střední',
-    speedScale: 0.75,
+    blurb: '',
+    speedScale: 0.85,
   },
   {
     id: 'normal',
     label: 'Střední',
-    blurb: '1. +10 % · 2. tvůj čas · 3. −20 %',
+    blurb: '',
     speedScale: 1,
   },
   {
     id: 'hard',
     label: 'Těžká',
-    blurb: 'AI o 15 % rychlejší než střední',
+    blurb: '',
     speedScale: 1.15,
   },
   {
     id: 'superHard',
     label: 'Super těžká',
-    blurb: 'AI o 32 % rychlejší než střední',
-    speedScale: 1.32,
+    blurb: '',
+    speedScale: 1.3,
   },
 ]
 

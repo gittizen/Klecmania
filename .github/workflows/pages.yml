@@ -29,8 +29,9 @@ jobs:
         run: |
           git branch -f 0.1 6f21368 || git branch 0.1 6f21368
           git branch -f 0.2 54d764a || git branch 0.2 54d764a
+          git branch -f 0.3 173f191a3f36cc7a6ca7047ae8488bd20c971bae || git branch 0.3 173f191a3f36cc7a6ca7047ae8488bd20c971bae
       - run: npm ci
-      - name: Build version pages (0.3 current → 0.2 → 0.1)
+      - name: Build version pages (0.4 current → 0.3 → 0.2 → 0.1)
         run: node scripts/build-version-pages.mjs
       - uses: actions/upload-pages-artifact@v3
         with:

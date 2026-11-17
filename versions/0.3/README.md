@@ -1,4 +1,4 @@
-# 0.3 — KlecMania *(current)*
+# 0.3 — KlecMania
 
 Career, race setup, F1 standings, WebP menu.
 

@@ -50,7 +50,7 @@ export const DEFAULT_CONTROL_FEEL: ControlFeelValues = {
 const CAM_FOLLOWS: CamFollow[] = ['soft', 'normal', 'tight']
 export const SKATE_STANCES: SkateStance[] = ['regular', 'goofy']
 /** Pořadí v UI: ťukání → joystick → náklon → volant. */
-export const MOBILE_DRIVE_SCHEMES: MobileDriveScheme[] = ['tap', 'joystick', 'tilt', 'pads']
+export const MOBILE_DRIVE_SCHEMES: MobileDriveScheme[] = ['pads', 'tap', 'joystick', 'tilt']
 
 function migrateMobileScheme(raw: unknown): MobileDriveScheme {
   // Jednorázově: staré defaulty → tap

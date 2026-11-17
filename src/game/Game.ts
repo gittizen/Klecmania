@@ -47,6 +47,7 @@ import {
   abandonRound,
   getCareer,
   recordRoundFinish,
+  playerSeasonPlace,
   wipeChampionshipSaves,
   isChampFsQual,
   needsChampPostQualSetup,
@@ -491,7 +492,7 @@ export class Game {
     }
     this.entry.hide()
     this.input.setMobileHud(false)
-    this.menu.showHome()
+    this.menu.showProfileName()
     this.hud.update(this.player, this.race, this.cams, false)
     this.hud.setMirrorFrame(false)
     this.audio.setActive(false)
@@ -1361,15 +1362,9 @@ export class Game {
           speedCapMult: (tun.speedCapMult ?? 1) * trackSpeed,
         })
         v.physics.transmission = tx
-        const board =
-          vehicle === 'skate' ||
-          vehicle === 'skates' ||
-          vehicle === 'bike' ||
-          vehicle === 'rocketSkate' ||
-          vehicle === 'rocketSkates' ||
-          vehicle === 'rocketBike'
-        v.physics.driftMode = this.controlFeel.driftMode && !board
+        v.physics.driftMode = false
         v.applyLook(this.lastLook)
+        v.setPlayerTuning(playerTuning)
         v.info.isPlayer = true
         v.info.isBot = false
       } else {
@@ -1379,14 +1374,7 @@ export class Game {
           speedCapMult: (tun.speedCapMult ?? 1) * trackSpeed,
         })
         v.physics.transmission = 'auto'
-        const board =
-          kind === 'skate' ||
-          kind === 'skates' ||
-          kind === 'bike' ||
-          kind === 'rocketSkate' ||
-          kind === 'rocketSkates' ||
-          kind === 'rocketBike'
-        v.physics.driftMode = this.controlFeel.driftMode && !board
+        v.physics.driftMode = false
         v.applyLook(this.aiLook(i))
         v.info.isPlayer = false
         v.info.isBot = true
@@ -1859,14 +1847,12 @@ export class Game {
           if (this.input.actionPressed('shiftDown')) v.physics.shiftDown(clutchIn)
         }
         // Freestyle (skate/kolo): triky; bez Space drift brzdy
-        const mobileClassic = this.input.mobile
         const boardFs = v.isBoardKind()
         // Mobil: FS přes 4 pady (portrait); PC klávesy A–Z
         v.freestyleOn = boardFs
-        // Space e-brake jen u normálních peklostrojů (ne skate/kolo)
-        v.physics.driftMode = this.controlFeel.driftMode && !boardFs && !mobileClassic
-        const wantEbrake =
-          v.physics.driftMode && this.input.actionHeld('ebrake') ? 1 : 0
+        // Drift brzda není. Body za smyk jen ve soutěži Drift útok.
+        v.physics.driftMode = this.activeCompetition === 'driftScore' && !boardFs
+        const wantEbrake = 0
         const controls =
           this.race.phase === 'racing'
             ? {
@@ -1933,10 +1919,7 @@ export class Game {
 
     // Impact juice — shake + scrape (player only)
     const impact = this.player.consumeImpact()
-    if (impact > 0.05) {
-      this.cams.addShake(impact)
-      this.audio.playImpact(impact)
-    }
+    if (impact > 0.05) this.cams.addShake(impact)
 
     if (this.visual.shadows && this.race.phase === 'racing') {
       this.shadowCasterAcc += dt
@@ -1963,17 +1946,21 @@ export class Game {
               : 0
         const finishTimeMs = this.player.finishTime || this.race.raceTimeMs
         // Solo hráč (ne bot) — šamp i rychlý závod stejně do lokálu + světa
-        if (this.player.info.isPlayer) {
+        if (this.player.info.isPlayer && !this.player.immortal) {
+          const bestLap =
+            Number.isFinite(this.player.bestLapMs) && this.player.bestLapMs > 0
+              ? this.player.bestLapMs
+              : finishTimeMs
           submitRaceRecord({
             player: this.player.info.name,
             trackId: this.lastTrackId,
             vehicle: this.lastVehicle,
             timeMs: finishTimeMs,
+            lapMs: bestLap,
             fsScore,
             trickPts:
               this.activeCompetition === 'driftScore' ? driftPts : isFs ? trickPts : 0,
             laps: this.race.totalLaps,
-            immortal: this.player.immortal,
           })
         }
         this.recordPaceCalibration(finishTimeMs)
@@ -2005,6 +1992,7 @@ export class Game {
                 qual: true,
                 fsQual: wasFsQual,
                 place,
+                seasonPlace: playerSeasonPlace(updated),
                 advanced: true,
               })
               this.menu.armQualCongrats()
@@ -2037,6 +2025,7 @@ export class Game {
                 qual: false,
                 fsQual: wasFsQual,
                 place,
+                seasonPlace: playerSeasonPlace(updated),
                 advanced,
               })
             }

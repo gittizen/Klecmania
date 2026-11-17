@@ -41,10 +41,10 @@ export function startCash(_difficulty: DifficultyId): number {
  * Opakování stejného kola jen dorovná rozdíl (viz `cashTopUp`).
  */
 const PLACE_CASH_BASE: Record<number, number> = {
-  1: 24_000,
-  2: 16_000,
-  3: 11_000,
-  4: 7_000,
+  1: 12_000,
+  2: 8_000,
+  3: 5_500,
+  4: 3_500,
 }
 
 /** Max výplata za jedno kalendářní kolo (= 1. místo). */
@@ -54,7 +54,7 @@ export function maxPlaceCash(): number {
 
 export function placeCash(place: number, _difficulty?: DifficultyId): number {
   if (isDnfPlace(place)) return 0
-  return PLACE_CASH_BASE[place] ?? 4_000
+  return PLACE_CASH_BASE[place] ?? 2_000
 }
 
 /** Doplatek: už vyplaceno `alreadyPaid`, nové místo → jen rozdíl nahoru (strop 1.). */

@@ -30,8 +30,6 @@ export class Input {
    * okna a `keys.clear()` by boost hned zrušil (cyklista „nejede“).
    */
   private readonly tabBoostCodes = new Set<string>()
-  /** QA / sticky — nepustí boost ani při syntetickém keyup po Alt. */
-  private tabBoostForce = false
   /** QA — vynucený Space e-brake. */
   private ebrakeForce = false
   bindings: KeyBindingsMap = loadKeyBindings()
@@ -228,17 +226,11 @@ export class Input {
   }
 
   get tab(): number {
-    if (this.tabBoostForce || this.tabBoostCodes.size > 0) return 1
-    if (this.actionHeld('tab')) return 1
-    // Alt L/R vždy = Tab boost (i když remap druhý slot přepsal AltLeft)
-    if (this.keys.has('AltLeft') || this.keys.has('AltRight')) return 1
-    if (this.mobileActive && this.btnBoost > 0) return 1
     return 0
   }
 
   /** QA / menu — vynutit nebo zrušit Tab·Alt boost bez reálné klávesy. */
   setTabBoostHeld(on: boolean, code = 'AltLeft'): void {
-    this.tabBoostForce = !!on
     if (on) this.tabBoostCodes.add(code)
     else this.tabBoostCodes.clear()
   }
@@ -313,7 +305,7 @@ export class Input {
   private rebuildMobileUi(): void {
     const root = this.root
     if (!root) return
-    this.autoGas = this.scheme === 'tilt' || this.scheme === 'tap'
+    this.autoGas = this.scheme !== 'joystick'
     root.dataset.scheme = this.scheme
     root.dataset.fs = this.fsPadOn ? '1' : '0'
     root.innerHTML = this.schemeHtml(this.scheme) + this.fsPadHtml()
@@ -370,13 +362,14 @@ export class Input {
     const boost = this.boostAllowed
       ? `<button type="button" class="mc-btn mc-boost" id="mc-boost">${t('mobile.boost')}</button>`
       : ''
-    const brakeCenter = `<button type="button" class="mc-btn mc-brake mc-brake-center" id="mc-brake">${t('mobile.brake')}</button>`
+    const brakeZone = `<div class="mc-brake-zone" id="mc-brake-zone" aria-label="${t('mobile.brake')}"></div>`
+    const brakeBtn = `<button type="button" class="mc-btn mc-brake mc-brake-center" id="mc-brake">${t('mobile.brake')}</button>`
     if (scheme === 'joystick') {
       return `
         <div class="mc-stick" id="mc-stick" aria-label="Joystick">
           <div class="mc-stick-knob" id="mc-knob"></div>
         </div>
-        ${brakeCenter}
+        ${brakeBtn}
         <div class="mc-buttons mc-buttons-right">
           <button type="button" class="mc-btn mc-gas" id="mc-gas">${t('mobile.gas')}</button>
           ${boost}
@@ -385,7 +378,7 @@ export class Input {
     if (scheme === 'tilt') {
       return `
         <div class="mc-tilt-hint" id="mc-tilt-status">${t('mobile.tiltHint')}</div>
-        ${brakeCenter}
+        ${brakeZone}
         ${
           boost
             ? `<div class="mc-buttons mc-buttons-right mc-buttons-tilt">${boost}</div>`
@@ -412,9 +405,8 @@ export class Input {
         </div>
         <span class="mc-wheel-label">${t('mobile.wheel')}</span>
       </div>
-      ${brakeCenter}
-      <div class="mc-buttons mc-buttons-right">
-        <button type="button" class="mc-btn mc-gas" id="mc-gas">${t('mobile.gas')}</button>
+      ${brakeZone}
+      <div class="mc-buttons mc-buttons-right mc-buttons-boost">
         ${boost}
       </div>`
   }
@@ -426,7 +418,7 @@ export class Input {
       this.bindHoldButton(root.querySelector('#mc-gas'), () => { this.btnGas = 1 }, () => { this.btnGas = 0 })
       this.bindHoldButton(root.querySelector('#mc-brake'), () => { this.btnBrake = 1 }, () => { this.btnBrake = 0 })
     } else if (scheme === 'tilt') {
-      this.bindHoldButton(root.querySelector('#mc-brake'), () => { this.btnBrake = 1 }, () => { this.btnBrake = 0 })
+      this.bindBrakeZone(root.querySelector('#mc-brake-zone'))
       root.querySelector('#mc-tilt')?.addEventListener('click', () => {
         void this.ensureTilt(root.querySelector('#mc-tilt') as HTMLButtonElement | null)
       })
@@ -434,10 +426,33 @@ export class Input {
       this.bindTapZones(root.querySelector('#mc-tap-layer'))
     } else {
       this.bindWheel(root.querySelector('#mc-wheel'), root.querySelector('#mc-wheel-knob'))
-      this.bindHoldButton(root.querySelector('#mc-gas'), () => { this.btnGas = 1 }, () => { this.btnGas = 0 })
-      this.bindHoldButton(root.querySelector('#mc-brake'), () => { this.btnBrake = 1 }, () => { this.btnBrake = 0 })
+      this.bindBrakeZone(root.querySelector('#mc-brake-zone'))
     }
     this.bindHoldButton(root.querySelector('#mc-boost'), () => { this.btnBoost = 1 }, () => { this.btnBoost = 0 })
+  }
+
+  /** Brzda jen ve spodní polovině displeje (neviditelná zóna). */
+  private bindBrakeZone(el: Element | null): void {
+    if (!(el instanceof HTMLElement)) return
+    el.style.pointerEvents = 'auto'
+    const on = () => {
+      this.btnBrake = 1
+    }
+    const off = () => {
+      this.btnBrake = 0
+    }
+    const start = (e: PointerEvent) => {
+      if (e.clientY < window.innerHeight * 0.5) return
+      e.preventDefault()
+      e.stopPropagation()
+      el.setPointerCapture(e.pointerId)
+      on()
+    }
+    const end = () => off()
+    el.addEventListener('pointerdown', start)
+    el.addEventListener('pointerup', end)
+    el.addEventListener('pointercancel', end)
+    el.addEventListener('pointerleave', end)
   }
 
   private bindHoldButton(
