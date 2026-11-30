@@ -485,7 +485,7 @@ export function importCommunityBundle(json: string): { ok: boolean; added: numbe
   }
 }
 
-/** Analytický přehled pro data-analytika (Filip). */
+/** Analytics summary for tuning / data review. */
 export type AnalyticsRow = {
   trackId: string
   vehicle: VehicleKind

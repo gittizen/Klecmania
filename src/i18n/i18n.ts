@@ -37,7 +37,7 @@ const CS: Dict = {
   'menu.thanksPlay':
     'Proč to vypichuju: protože vy, co hrajete a testujete, nejste „statistiky“. Jste důvod, proč Serpentýny nedělají smyčku do sebe, proč asfalt vypadá jako asfalt, proč HUD není přeplácaná tabulka a proč boti nepůsobí jako autíčka z supermarketu. Každý dojetý závod, každý bug report a každé „tohle je divný“ šetří hodiny. Fakt dík.',
   'menu.thanksSign':
-    'Vývojář: Filip Khunt. KlecMania je moje věc — stavím to, ladím to, rozbíjím to a zase skládám. Díky, že jste ve hře se mnou.',
+    'Klecmania — built, broken, and rebuilt until it feels right. Thanks for playing.',
   'menu.thanksClose': 'Zavřít dopis',
   'menu.difficulty': 'Obtížnost',
   'menu.diffEyebrow': 'Obtížnost',
@@ -915,7 +915,7 @@ const EN: Dict = {
   'menu.thanksPlay':
     'Why highlight this: you who play and test aren’t “metrics.” You’re why Serpentine doesn’t loop into itself, why asphalt looks like asphalt, why the HUD isn’t a wall of tables, and why bots don’t feel like toy-store cars. Every finished race, bug note, and “this feels weird” saves hours. Real thanks.',
   'menu.thanksSign':
-    'Developer: Filip Khunt. KlecMania is my thing — I build it, break it, and put it back together. Thanks for being in the game with me.',
+    'Klecmania — built, broken, and rebuilt until it feels right. Thanks for playing.',
   'menu.thanksClose': 'Close letter',
   'menu.difficulty': 'Difficulty',
   'menu.diffEyebrow': 'Difficulty',

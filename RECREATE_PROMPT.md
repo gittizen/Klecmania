@@ -5,7 +5,7 @@ Zkopíruj blok níže do Cursoru / jiného agenta, pokud chceš **znovu postavit
 ---
 
 ```
-Postav prohlížečovou 2.5D semi-sim závodní hru „Klec GP“ (Česko, studentský projekt, 16+).
+Postav prohlížečovou 2.5D semi-sim závodní hru „Klecmania“ (Česko / Klecany, 16+).
 
 STACK
 - Vite + TypeScript + Three.js (r180), bez Unity/Unreal.

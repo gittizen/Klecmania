@@ -12,7 +12,7 @@
 - Skate a kolo **nemají** drift brzdu (šlapání / odrážka / triky)
 - Sticky boost (Alt/Tab); kolo +~30 % šlapání; čitelnější AI board animace
 - Mute toggle jako CZ/EN; Klecany Tarantino 60:30:10 (Volvo beze změny)
-- Náhodné jméno hráče (localStorage) místo defaultu Filip — žebříček / lobby
+- Random player name (localStorage) instead of a fixed default — leaderboard / lobby
 - Mobil: FS pady, pauza, větší Plácek; oddělený scroll v tuningu
 
 ## Tag

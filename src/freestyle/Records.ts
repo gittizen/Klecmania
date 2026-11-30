@@ -19,7 +19,7 @@ export function isBotPlayerName(name: string): boolean {
   return !n || BOT_NAMES.has(n)
 }
 
-/** Dev / autor — pryč ze všech žebříčků (Filip, Filip Khunt, …). */
+/** Dev / author aliases — excluded from public leaderboards. */
 export function isScrubbedLeaderboardName(name: string): boolean {
   const n = (name || '').trim().toLowerCase()
   if (!n) return false
