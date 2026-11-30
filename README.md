@@ -1,18 +1,18 @@
-# KlecMania
+# Klecmania
 
-Browser racing game set around Klecany. Solo AI, freestyle, online lobby (up to 4).
+Browser racing set around Klecany. Solo AI with live pace calibration, freestyle, and online lobbies (up to 4 players).
 
-Built by [@gittizen](https://github.com/gittizen) · **16+**
+**16+**
 
 | | |
 |--|--|
 | **Play** | [klecmania.netlify.app](https://klecmania.netlify.app/) |
-| **This release (0.4)** | [gittizen.github.io/vertex-gp/0.4/](https://gittizen.github.io/vertex-gp/0.4/) |
+| **This release (0.4)** | [gittizen.github.io/Klecmania/0.4/](https://gittizen.github.io/Klecmania/0.4/) *(Pages path may still use the historical `vertex-gp` folder until republished)* |
 | **Version hub** | [gittizen.github.io/vertex-gp](https://gittizen.github.io/vertex-gp/) |
 
 ```text
-0.4  KlecMania — name, seasons, no drift brake   ← current
-0.3  KlecMania — career, setup, WebP menu
+0.4  Klecmania — name, seasons, no drift brake   ← current
+0.3  Klecmania — career, setup, WebP menu
 0.2  Klec GP — brand / freestyle
 0.1  Vertex GP — engine start
 ```
@@ -30,13 +30,13 @@ npm run dev:all
 
 Client only: `npm run dev` → http://127.0.0.1:5173/
 
-## Repo layout
+## Layout
 
 - `src/` — game
-- `versions/` — notes + screenshots (all kept, including older folders)
+- `versions/` — notes and screenshots
 - `VERSIONS.md` — version story
 - `CHANGELOG.md` — release notes
 
-## License / notes
+## License
 
-Student project. Historical repo name: `vertex-gp`.
+See repository license file. Historical repository name: `vertex-gp`.
