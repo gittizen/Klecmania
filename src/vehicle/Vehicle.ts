@@ -411,12 +411,11 @@ export class Vehicle {
     const locked = this.trickLocked
     const shiftHeld = (controls.push ?? 0) > 0.5
     this.wheelie = (this.isMonsterFamily() || this.isMotoKind()) && shiftHeld
-    // FS trik: řízení 20 % (dalších −20 % oproti 0.25); ostatní locked = 0. Brzda při triku off.
+    // Ve vzduchu nebo při triku: řízení na 50 %, pokud už není tvrději seříznuté
+    // (wheelie 30 %, netrikující zámek 0). FS má stejné pravidlo ve vzduchu i v triku.
+    const inAir = !track.def.sandbox && (this.rampAirborne || this.airY > 0.4)
     let steerIn = controls.steer
-    if (locked) {
-      steerIn = board && this.freestyleOn ? steerIn * 0.1 : 0
-    }
-    // Wheelie (monster + moto): řízení jen 30 % základu
+    if (locked && !board) steerIn = 0
     if (this.wheelie) steerIn *= 0.3
     if (!board && !this.freestyleOn && !locked) {
       const steerAbs = Math.abs(steerIn)
@@ -428,6 +427,8 @@ export class Vehicle {
       const ramp = Math.min(1, this.steerHoldRace / 0.9)
       steerIn *= 1 + 0.1 * ramp
     }
+    const alreadyCut = (locked && !board) || this.wheelie
+    if (!alreadyCut && (inAir || locked)) steerIn *= 0.5
     const brakeIn = locked && board ? 0 : (controls.brake ?? 0)
     const ebrakeIn =
       this.physics.driftMode && !board ? (controls.ebrake ?? 0) : 0

@@ -287,7 +287,7 @@ export class Game {
       const next = !this.controlFeel.immortality
       this.controlFeel = { ...this.controlFeel, immortality: next }
       saveControlFeel(this.controlFeel)
-      if (this.player) this.player.immortal = next
+      if (this.player) this.player.immortal = false
       this.syncPauseHud()
     })
     this.hud.setOnRetireRequest(() => {
@@ -669,7 +669,7 @@ export class Game {
     this.hud.setPaused(true, {
       kind: this.player.kind,
       immortal: !!this.player.immortal,
-      allowImmortal: !this.multiplayer,
+      allowImmortal: false,
       championship: Boolean(this.activeChampionship),
       championshipQual: champQual,
       multiplayer: this.multiplayer,
@@ -1135,7 +1135,7 @@ export class Game {
     }
     // Nesmrtelnost jen solo; online vždy vypnuto
     if (this.player) {
-      this.player.immortal = !this.multiplayer && !!this.controlFeel.immortality
+      this.player.immortal = false
       this.player.applySkateStance(this.controlFeel.skateStance)
     }
   }
@@ -1232,7 +1232,7 @@ export class Game {
     }
     this.player = this.vehicles[0]
     // Nesmrtelnost jen solo
-    this.player.immortal = !!this.controlFeel.immortality
+    this.player.immortal = false
   }
 
   /**
@@ -1426,7 +1426,7 @@ export class Game {
     this.player = this.vehicles[this.localSlot]!
     this.player.info.isPlayer = true
     this.player.info.isBot = false
-    this.player.immortal = !this.multiplayer && !!this.controlFeel.immortality
+    this.player.immortal = false
     this.applyControlFeel()
     this.syncMobileBoostUi()
     this.syncMobileFsPad()
@@ -2133,7 +2133,7 @@ export class Game {
               : 0
         const finishTimeMs = this.player.finishTime || this.race.raceTimeMs
         // Solo hráč (ne bot) — šamp i rychlý závod stejně do lokálu + světa
-        if (this.player.info.isPlayer && !this.player.immortal) {
+        if (this.player.info.isPlayer && !this.player.info.isBot && !this.player.immortal) {
           const bestLap =
             Number.isFinite(this.player.bestLapMs) && this.player.bestLapMs > 0
               ? this.player.bestLapMs

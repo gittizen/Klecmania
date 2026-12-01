@@ -1,5 +1,6 @@
 import { TRACKS } from '../track/TrackDefs'
 import { bindLangToggle, langToggleHtml, t } from '../i18n/i18n'
+import { bindPatchVoice, primePatchVoice, stopPatchVoice } from './PatchVoice'
 import {
   crossfadeWatermark,
   pickWatermarkTrack,
@@ -59,6 +60,8 @@ export class Entry {
   }
 
   private render(): void {
+    stopPatchVoice()
+    primePatchVoice()
     const atm = loadAtmosphereSettings()
     const bg =
       atm.tone === 'v032'
@@ -73,6 +76,17 @@ export class Entry {
       <div class="patch-note">
         <button type="button" class="patch-note-btn" aria-describedby="patch-note-pop">?</button>
         <div class="patch-note-pop" id="patch-note-pop" role="tooltip">
+          <div class="patch-voice" role="group" aria-label="${t('entry.voice')}">
+            <button type="button" class="mute-btn mute-btn-ico" data-voice="play" title="${t('entry.voicePlay')}" aria-label="${t('entry.voicePlay')}">
+              <svg class="mute-ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 10v4h4l5 4V6L7 10H3zm13.5 2a4.5 4.5 0 0 0-2.3-3.9v7.8A4.5 4.5 0 0 0 16.5 12zM14 4.2v2.1a6.9 6.9 0 0 1 0 11.4v2.1A9 9 0 0 0 14 4.2z"/></svg>
+            </button>
+            <button type="button" class="mute-btn mute-btn-ico" data-voice="pause" title="${t('entry.voicePause')}" aria-label="${t('entry.voicePause')}">
+              <svg class="mute-ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 5h3.2v14H7zM13.8 5H17v14h-3.2z"/></svg>
+            </button>
+            <button type="button" class="mute-btn mute-btn-ico" data-voice="stop" title="${t('entry.voiceStop')}" aria-label="${t('entry.voiceStop')}">
+              <svg class="mute-ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 7h10v10H7z"/></svg>
+            </button>
+          </div>
           <p class="patch-note-date">${t('entry.patchDate')}</p>
           <p class="patch-note-title">${t('entry.patchTitle')}</p>
           <p class="patch-note-hello">${t('entry.patchHello')}</p>
@@ -101,8 +115,15 @@ export class Entry {
       note?.classList.toggle('is-open')
       const open = note?.classList.contains('is-open') ?? false
       noteBtn.setAttribute('aria-expanded', open ? 'true' : 'false')
-      if (!open) noteBtn.blur()
+      if (!open) {
+        noteBtn.blur()
+        stopPatchVoice()
+      }
     })
+    const pop = this.root.querySelector('.patch-note-pop')
+    if (pop) {
+      bindPatchVoice(pop)
+    }
   }
 
   private startWatermarkRotation(): void {

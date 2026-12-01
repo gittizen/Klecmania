@@ -229,7 +229,7 @@ export function menuArtForTone(
 } {
   const key = tone === 'calendar' ? calendarArtSuffix(calendarPack) : tone
   // WebP menu arty (menší decode); JPG zůstávají jako zdroj / fallback soubory.
-  const art = (p: string) => `${assetUrl(p.replace(/\.jpe?g$/i, '.webp'))}?v=19`
+  const art = (p: string) => `${assetUrl(p.replace(/\.jpe?g$/i, '.webp'))}?v=20`
   if (tone === 'moss' && warcraftPack === 'horde') {
     const h = (slot: string) => art(`menu/horde-${slot}.jpg`)
     return {

@@ -121,7 +121,7 @@ export function loadControlFeel(): ControlFeelValues {
       hudScale,
       mobileScheme: migrateMobileScheme(p.mobileScheme),
       allowPortraitRotation: migrateAllowPortrait(p.allowPortraitRotation),
-      immortality: typeof p.immortality === 'boolean' ? p.immortality : DEFAULT_CONTROL_FEEL.immortality,
+      immortality: false,
       skateStance: SKATE_STANCES.includes(p.skateStance as SkateStance)
         ? (p.skateStance as SkateStance)
         : DEFAULT_CONTROL_FEEL.skateStance,

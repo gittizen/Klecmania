@@ -928,22 +928,23 @@ const TRACKS_RAW: TrackDef[] = [
   themeTrack(
     'bradavice',
     'Bradavice',
-    'Hradní brána, jezero, věže a les. Vracáky skoro na místě.',
+    'Brána, jezero, věže a zakázaný les. Cesta se vlní.',
     'asphalt',
     false,
     [
       [0, 0],
-      [0, 28],
-      [14, 30],
-      [16, 6],
-      [34, 8],
-      [36, 34],
-      [18, 36],
-      [16, 52],
-      [36, 58],
-      [34, 78],
-      [14, 76],
-      [12, 96],
+      [8, 22],
+      [22, 40],
+      [40, 50],
+      [58, 48],
+      [70, 64],
+      [62, 86],
+      [48, 106],
+      [58, 126],
+      [74, 138],
+      [64, 160],
+      [46, 178],
+      [52, 200],
     ],
     {
       road: 0x6a6258,
@@ -969,19 +970,18 @@ const TRACKS_RAW: TrackDef[] = [
   themeTrack(
     'famfrpal',
     'Famfrpál',
-    'Hřiště s vracáky u branek a tribun',
+    'Střed hřiště, tribuny a brankové kruhy.',
     'asphalt',
     true,
     [
       [0, 0],
-      [0, 32],
-      [12, 34],
-      [14, 4],
-      [28, 2],
-      [30, 36],
-      [16, 38],
-      [14, 8],
-      [2, 6],
+      [6, 26],
+      [28, 34],
+      [50, 24],
+      [58, 4],
+      [44, -14],
+      [18, -12],
+      [2, -2],
     ],
     {
       road: 0x5a7a48,
@@ -1006,22 +1006,21 @@ const TRACKS_RAW: TrackDef[] = [
   themeTrack(
     'roklinka',
     'Kraj–Roklinka',
-    'Z kopců k řece a do Roklinky. Cesta se vrací po svahu.',
+    'Kraj, řeka a Roklinka. Cesta se vlní po svahu.',
     'ice',
     false,
     [
       [0, 0],
-      [2, 26],
-      [16, 28],
-      [18, 8],
-      [34, 10],
-      [32, 32],
-      [16, 34],
-      [18, 52],
-      [36, 56],
-      [34, 78],
-      [16, 80],
-      [18, 98],
+      [10, 24],
+      [28, 40],
+      [46, 50],
+      [58, 68],
+      [48, 90],
+      [32, 110],
+      [40, 132],
+      [56, 150],
+      [48, 172],
+      [30, 192],
     ],
     {
       road: 0x7a6a50,
@@ -1046,22 +1045,21 @@ const TRACKS_RAW: TrackDef[] = [
   themeTrack(
     'kanon',
     'Kaňon',
-    'Ústí, dno a stěny. V kaňonu se cesta láme nazpátek.',
+    'Ústí, dno kaňonu a vyhlídka.',
     'ember',
     false,
     [
       [0, 0],
-      [0, 30],
-      [16, 32],
-      [18, 8],
-      [36, 10],
-      [34, 36],
-      [16, 38],
-      [18, 56],
-      [38, 60],
-      [36, 82],
-      [14, 84],
-      [16, 104],
+      [4, 26],
+      [16, 48],
+      [34, 58],
+      [52, 72],
+      [60, 94],
+      [48, 116],
+      [32, 136],
+      [38, 158],
+      [54, 176],
+      [46, 198],
     ],
     {
       road: 0xc4a070,
@@ -1086,22 +1084,21 @@ const TRACKS_RAW: TrackDef[] = [
   themeTrack(
     'vylet',
     'Výlet Českem',
-    'Pole, vesnice a hráz. Mezi nimi ostré vratky.',
+    'Výlet mezi poli a vodou. Zatáčky se střídají.',
     'klecany',
     false,
     [
       [0, 0],
-      [4, 24],
-      [20, 26],
-      [22, 6],
-      [40, 8],
-      [38, 30],
-      [20, 32],
-      [22, 50],
-      [42, 54],
-      [40, 74],
-      [18, 76],
-      [20, 94],
+      [12, 28],
+      [30, 44],
+      [48, 40],
+      [62, 56],
+      [54, 78],
+      [36, 96],
+      [44, 118],
+      [62, 136],
+      [50, 158],
+      [32, 176],
     ],
     {
       road: 0x8a8478,
@@ -1117,31 +1114,25 @@ const TRACKS_RAW: TrackDef[] = [
     },
     '1:20',
     80000,
-    [
-      { name: 'Pole', at: 0, road: 0x8a8478, ground: 0xc4a85a, sky: 0xf0c878, fog: 0xf0e0c0 },
-      { name: 'Vesnice', at: 0.36, road: 0x9a7060, ground: 0x8a6848, sky: 0xe8a070, fog: 0xf0d0b0 },
-      { name: 'Hráz', at: 0.7, road: 0x6a7870, ground: 0x3a7868, sky: 0x88c0d0, fog: 0xd0e4e0 },
-    ],
   ),
   themeTrack(
     'klecansko',
     'Klecanská cesta',
-    'Sídliště, nádraží a kopec. Večer, a zatáčky se lámou.',
+    'Večerní cesta. Mírnější oblouky i ostřejší rohy.',
     'cesko',
     false,
     [
       [0, 0],
-      [-2, 26],
-      [14, 28],
-      [16, 6],
-      [34, 8],
-      [32, 30],
-      [14, 32],
-      [16, 52],
-      [36, 56],
-      [34, 76],
-      [14, 78],
-      [16, 96],
+      [-8, 24],
+      [-4, 48],
+      [16, 64],
+      [36, 72],
+      [48, 92],
+      [36, 114],
+      [20, 130],
+      [28, 152],
+      [46, 166],
+      [38, 188],
     ],
     {
       road: 0x6a6e74,
@@ -1157,28 +1148,22 @@ const TRACKS_RAW: TrackDef[] = [
     },
     '1:15',
     75000,
-    [
-      { name: 'Sídliště', at: 0, road: 0x6a6e74, ground: 0x3a4a38, sky: 0x6a5078, fog: 0xc8b8c8 },
-      { name: 'Nádraží', at: 0.36, road: 0x7a6858, ground: 0x4a4038, sky: 0xc07040, fog: 0xe0b090 },
-      { name: 'Kopec', at: 0.7, road: 0x5a6470, ground: 0x2a3848, sky: 0x405070, fog: 0x98a8c0 },
-    ],
   ),
   themeTrack(
     'neonka',
     'Neonová smyčka',
-    'Noční okruh. Růžová, cyan a vracák místo oblouku.',
+    'Růžová a cyan. Okruh s různě ostrými oblouky.',
     'neon',
     true,
     [
-      [-4, 0],
-      [-4, 40],
-      [12, 42],
-      [14, 4],
-      [32, 2],
-      [34, 44],
-      [16, 46],
-      [14, 10],
-      [-2, 8],
+      [-6, 0],
+      [2, 30],
+      [24, 40],
+      [46, 28],
+      [54, 6],
+      [40, -12],
+      [14, -14],
+      [-4, -4],
     ],
     {
       road: 0x2a2438,
@@ -1194,69 +1179,12 @@ const TRACKS_RAW: TrackDef[] = [
     },
     '1:10',
     70000,
-    [
-      { name: 'Růžová', at: 0, road: 0x3a2438, ground: 0x2a1428, sky: 0x401028, fog: 0x602040 },
-      { name: 'Cyan', at: 0.5, road: 0x243848, ground: 0x143040, sky: 0x103040, fog: 0x206070 },
-    ],
   ),
 ]
 
 function themeHeights(n: number, lift = 4): number[] {
   if (n <= 1) return [0]
   return Array.from({ length: n }, (_, i) => Math.sin((i / (n - 1)) * Math.PI) * lift)
-}
-
-/**
- * Roh ostřejší než ~55° nahradí obloukem o poloměru pár metrů (po ×12).
- * Centripetální spline pak opravdu vrací, ne jen mírně uhne.
- */
-function sharpCorners(pts: [number, number][]): [number, number][] {
-  if (pts.length < 3) return pts
-  const out: [number, number][] = [pts[0]!]
-  for (let i = 1; i < pts.length - 1; i++) {
-    const prev = out[out.length - 1]!
-    const cur = pts[i]!
-    const next = pts[i + 1]!
-    const inLen = Math.hypot(cur[0] - prev[0], cur[1] - prev[1])
-    const outLen = Math.hypot(next[0] - cur[0], next[1] - cur[1])
-    const a1 = Math.atan2(cur[0] - prev[0], cur[1] - prev[1])
-    const a2 = Math.atan2(next[0] - cur[0], next[1] - cur[1])
-    let d = a2 - a1
-    while (d > Math.PI) d -= Math.PI * 2
-    while (d < -Math.PI) d += Math.PI * 2
-    const ad = Math.abs(d)
-    if ((ad * 180) / Math.PI < 55 || inLen < 4 || outLen < 4) {
-      out.push(cur)
-      continue
-    }
-    let r = 3
-    let tLen = r * Math.tan(ad / 2)
-    const maxT = Math.min(inLen, outLen) * 0.46
-    if (tLen > maxT) {
-      tLen = maxT
-      r = tLen / Math.tan(ad / 2)
-    }
-    if (r < 1.35) {
-      out.push(cur)
-      continue
-    }
-    const fx = Math.sin(a1)
-    const fz = Math.cos(a1)
-    const side = d > 0 ? 1 : -1
-    const sx = cur[0] - fx * tLen
-    const sz = cur[1] - fz * tLen
-    const cx = sx + fz * r * side
-    const cz = sz + -fx * r * side
-    const start = Math.atan2(sx - cx, sz - cz)
-    const steps = Math.max(6, Math.round((ad * 180) / Math.PI / 18))
-    out.push([sx, sz])
-    for (let s = 1; s <= steps; s++) {
-      const a = start - d * (s / steps)
-      out.push([cx + Math.sin(a) * r, cz + Math.cos(a) * r])
-    }
-  }
-  out.push(pts[pts.length - 1]!)
-  return out
 }
 
 function themeTrack(
@@ -1271,7 +1199,6 @@ function themeTrack(
   targetPaceMs: number,
   places?: TrackPlace[],
 ): TrackDef {
-  const shaped = sharpCorners(points)
   return {
     id,
     name,
@@ -1282,13 +1209,13 @@ function themeTrack(
     world: themeTone === 'neon' ? 'city' : 'rally',
     loop,
     themeTone,
-    points: shaped.map(([x, z]) => [x * 12, z * 12]),
+    points: points.map(([x, z]) => [x * 12, z * 12]),
     surfaceGrip: 1,
     aiSpeedMult: 1,
     targetPaceMs,
     skyBody: 'sun',
     estTime,
-    heights: themeHeights(shaped.length),
+    heights: themeHeights(points.length),
     theme,
     places,
   }

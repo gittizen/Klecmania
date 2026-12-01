@@ -934,6 +934,21 @@ export class Menu {
     </div>`
   }
 
+  /** Malá ikona do Zpět, OK a dlaždic nastavení. Stejný skleněný knoflík jako jazyk. */
+  private navIco(kind: 'back' | 'ok' | 'tune' | 'controls' | 'diff' | 'audio' | 'atm' | 'ai'): string {
+    const d: Record<typeof kind, string> = {
+      back: 'M15 5 L7 12 L15 19 M7 12 H20',
+      ok: 'M5 12.5 L9.5 17 L19 7',
+      tune: 'M4 8 H14 M18 8 H20 M4 16 H8 M12 16 H20 M14 5 V11 M8 13 V19',
+      controls: 'M5 14 C5 9 8 6 12 6 C16 6 19 9 19 14 M8 14 H16 M12 14 V18',
+      diff: 'M12 4 L14.5 9.5 L20.5 10 L16 14.2 L17.4 20 L12 17 L6.6 20 L8 14.2 L3.5 10 L9.5 9.5 Z',
+      audio: 'M8 9 H5 V15 H8 L14 19 V5 Z M16.5 9.5 C17.6 10.4 18.2 11.6 18.2 12.8 C18.2 14 17.6 15.2 16.5 16.1',
+      atm: 'M12 4 V6 M12 18 V20 M4 12 H6 M18 12 H20 M6.2 6.2 L7.6 7.6 M16.4 16.4 L17.8 17.8 M17.8 6.2 L16.4 7.6 M7.6 16.4 L6.2 17.8 M12 8 A4 4 0 1 0 12 16 A4 4 0 1 0 12 8',
+      ai: 'M12 3 L13.4 8.2 L18.5 9.2 L14.6 12.6 L16 17.8 L12 15 L8 17.8 L9.4 12.6 L5.5 9.2 L10.6 8.2 Z',
+    }
+    return `<svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${d[kind]}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+  }
+
   /**
    * Viditelné Zpět vlevo (hlavně telefon — Esc tam není).
    * dock = fixed vlevo dole obrazovky (výjimky mimo panel)
@@ -958,7 +973,7 @@ export class Menu {
       <button type="button" class="btn-ghost menu-back-btn" data-back>${t('menu.back')}</button>
       <div class="menu-nav-right">
         <button type="button" class="btn-ghost menu-back-btn menu-tune-btn" data-ok>${t('menu.ok')}</button>
-        <button type="button" class="btn-ghost menu-back-btn menu-tune-btn" data-tuning>${t('menu.tuning')}</button>
+        <button type="button" class="btn-ghost menu-back-btn menu-tune-btn" data-tuning>${this.navIco('tune')}${t('menu.tuning')}</button>
       </div>
       ${esc}
     </div>`
@@ -2216,14 +2231,14 @@ export class Menu {
           </header>
           <div class="gta-home-scroll menu-panel-body">
             <div class="home-actions">
-              <button type="button" class="btn-ghost home-panel" data-go="controls">${t('menu.settingsControls')}</button>
-              <button type="button" class="btn-ghost home-panel" data-go="difficulty">${t('menu.difficulty')}</button>
-              <button type="button" class="btn-ghost home-panel" data-go="audio">${t('menu.settingsAudio')}</button>
-              <button type="button" class="btn-ghost home-panel" data-go="atmosphere">${t('menu.settingsAtmosphere')}</button>
+              <button type="button" class="btn-ghost home-panel" data-go="controls">${this.navIco('controls')}${t('menu.settingsControls')}</button>
+              <button type="button" class="btn-ghost home-panel" data-go="difficulty">${this.navIco('diff')}${t('menu.difficulty')}</button>
+              <button type="button" class="btn-ghost home-panel" data-go="audio">${this.navIco('audio')}${t('menu.settingsAudio')}</button>
+              <button type="button" class="btn-ghost home-panel" data-go="atmosphere">${this.navIco('atm')}${t('menu.settingsAtmosphere')}</button>
               <details class="settings-advanced">
-                <summary>${t('menu.settingsAdvanced')}</summary>
+                <summary>${this.navIco('ai')}${t('menu.settingsAdvanced')}</summary>
                 <div class="settings-advanced-list">
-                  <button type="button" class="btn-ghost home-panel" data-go="aiLearn">${t('menu.settingsAiLearn')}</button>
+                  <button type="button" class="btn-ghost home-panel" data-go="aiLearn">${this.navIco('ai')}${t('menu.settingsAiLearn')}</button>
                 </div>
               </details>
             </div>
@@ -2444,7 +2459,6 @@ export class Menu {
                 ${feelToggle('data-feel-invert', feel.invertSteer, t('menu.ctrlInvertSteer'))}
                 ${feelToggle('data-feel-stability', feel.stabilityAssist, t('menu.ctrlStability'))}
                 ${feelToggle('data-feel-skip-cd', raceFeel.skipCountdown, t('menu.ctrlSkipCountdown'))}
-                ${feelToggle('data-feel-immortal', feel.immortality, t('menu.ctrlImmortal'), t('menu.ctrlImmortalBlurb'))}
                 </div>
                 <p class="tune-rules">${t('menu.ctrlCamFollow')}</p>
                 <div class="choice-grid cols-3">
@@ -2637,13 +2651,18 @@ export class Menu {
       const dash = '—'
       const blocks = this.recordTracks()
         .map((tr) => {
-          const rows = pool.filter((e) => e.trackId === tr.id)
-          const best =
+          const rows = pool.filter((e) => {
+            if (e.trackId !== tr.id) return false
+            if (board === 'freestyle') return (e.bestFsScore || 0) > 0
+            return e.bestTimeMs > 0
+          })
+          const stage = !tr.loop
+          const grouped = stage ? this.bestByVehicle(rows, board) : rows
+          const ranked =
             board === 'freestyle'
-              ? [...rows].sort((a, b) => (b.bestFsScore || 0) - (a.bestFsScore || 0))[0]
-              : [...rows]
-                  .filter((e) => e.bestTimeMs > 0)
-                  .sort((a, b) => a.bestTimeMs - b.bestTimeMs)[0]
+              ? [...grouped].sort((a, b) => (b.bestFsScore || 0) - (a.bestFsScore || 0))
+              : [...grouped].sort((a, b) => a.bestTimeMs - b.bestTimeMs)
+          const best = ranked[0]
           const timeCell = !best
             ? dash
             : board === 'freestyle'
@@ -2651,30 +2670,22 @@ export class Menu {
               : formatTime(best.bestTimeMs)
           const vehCell = best ? this.escape(this.vehicleLabel(best.vehicle as VehicleKind)) : dash
           const whoCell = best ? this.escape(best.player) : dash
-          const stage = !tr.loop
-          const lapList = stage ? [0] : Array.from({ length: 9 }, (_, i) => i + 1)
-          const lapRows = lapList.map((lap) => {
-            const at = stage
-              ? rows
-              : rows.filter((e) => Math.max(1, Math.round(Number(e.laps) || 1)) === lap)
-            const top =
-              board === 'freestyle'
-                ? [...at].sort((a, b) => (b.bestFsScore || 0) - (a.bestFsScore || 0))[0]
-                : [...at]
-                    .filter((e) => e.bestTimeMs > 0)
-                    .sort((a, b) => a.bestTimeMs - b.bestTimeMs)[0]
-            const time = !top
-              ? dash
-              : board === 'freestyle'
-                ? `FS ${top.bestFsScore || 0}`
-                : formatTime(Number(top.bestLapMs) || top.bestTimeMs)
-            const label = stage ? t('lb.stageOnce') : String(lap)
-            return `<tr><td>${label}</td><td>${time}</td><td>${top ? this.escape(this.vehicleLabel(top.vehicle as VehicleKind)) : dash}</td><td>${top ? this.escape(top.player) : dash}</td></tr>`
-          }).join('')
+          const rest = ranked.slice(1)
+          const lapRows = rest
+            .map((top, index) => {
+              const time =
+                board === 'freestyle'
+                  ? `FS ${top.bestFsScore || 0}`
+                  : formatTime(stage ? top.bestTimeMs : Number(top.bestLapMs) || top.bestTimeMs)
+              const label = String(index + 2)
+              return `<tr><td>${label}</td><td>${time}</td><td>${this.escape(this.vehicleLabel(top.vehicle as VehicleKind))}</td><td>${this.escape(top.player)}</td></tr>`
+            })
+            .join('')
           const open = tr.id === filter ? 'open' : ''
+          const placeHead = t('lb.colPlace')
           return `<details class="lb-track-details" ${open}>
             <summary class="lb-track-summary lb-track-summary--row"><span>${this.escape(this.trackName(tr))}</span><span>${timeCell}</span><span>${vehCell}</span><span>${whoCell}</span></summary>
-            <table class="champ-results-table"><thead><tr><th>${t('lb.colLaps')}</th><th>${t('lb.colTime')}</th><th>${t('lb.colVehicle')}</th><th>${t('lb.colPlayer')}</th></tr></thead><tbody>${lapRows}</tbody></table>
+            <table class="champ-results-table"><thead><tr><th>${placeHead}</th><th>${t('lb.colTime')}</th><th>${t('lb.colVehicle')}</th><th>${t('lb.colPlayer')}</th></tr></thead><tbody>${lapRows}</tbody></table>
           </details>`
         })
         .join('')
@@ -5601,6 +5612,26 @@ export class Menu {
     this.selectedBranch = vehicleBranch(next)
   }
 
+  private bestByVehicle<T extends { vehicle: string; bestTimeMs: number; bestFsScore: number }>(
+    rows: T[],
+    board: 'race' | 'freestyle',
+  ): T[] {
+    const map = new Map<string, T>()
+    for (const row of rows) {
+      const prev = map.get(row.vehicle)
+      if (!prev) {
+        map.set(row.vehicle, row)
+        continue
+      }
+      if (board === 'freestyle') {
+        if ((row.bestFsScore || 0) > (prev.bestFsScore || 0)) map.set(row.vehicle, row)
+      } else if (row.bestTimeMs > 0 && (prev.bestTimeMs <= 0 || row.bestTimeMs < prev.bestTimeMs)) {
+        map.set(row.vehicle, row)
+      }
+    }
+    return [...map.values()]
+  }
+
   private recordTracks(): TrackDef[] {
     return TRACKS.filter((tr) => !tr.sandbox)
   }
@@ -5719,11 +5750,6 @@ export class Menu {
     this.root.querySelector<HTMLButtonElement>('[data-feel-skip-cd]')?.addEventListener('click', () => {
       const cur = this.raceApi?.get() ?? DEFAULT_RACE
       this.raceApi?.set({ skipCountdown: !cur.skipCountdown })
-      this.render()
-    })
-    this.root.querySelector<HTMLButtonElement>('[data-feel-immortal]')?.addEventListener('click', () => {
-      const cur = this.controlFeelApi?.get() ?? DEFAULT_CONTROL_FEEL
-      this.controlFeelApi?.set({ immortality: !cur.immortality })
       this.render()
     })
     this.root.querySelectorAll<HTMLButtonElement>('[data-feel-cam]').forEach((btn) => {

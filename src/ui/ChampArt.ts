@@ -6,7 +6,7 @@ import type { VehicleKind } from '../track/TrackDefs'
 import type { VehicleBranch } from '../vehicle/VehicleLook'
 
 /** Cache-bust po výměně menu fotek (jinak prohlížeč drží starý JPG/WebP). */
-const ART_V = 'v19'
+const ART_V = 'v20'
 
 /**
  * Rezervace (ať se nepřekrývá quick race × šamp):

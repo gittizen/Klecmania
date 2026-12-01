@@ -31,9 +31,9 @@ export const CATALOG_MAX_KMH: Record<VehicleKind, number> = {
   rocketSkate: 100,
   rocketSkates: 117,
   rocketBike: 133,
-  glider: 266,
-  nimbus: 234,
-  carpet: 200,
+  glider: 160,
+  nimbus: 140,
+  carpet: 120,
   scooter: 2,
   rocketScooter: 2,
 }

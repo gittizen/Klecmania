@@ -43,7 +43,7 @@ export default defineConfig({
     open: true,
     watch: {
       // Portable Node / Netlify CLI under .tools — watching them can EBUSY-crash Vite.
-      ignored: ['**/.tools/**'],
+      ignored: ['**/.tools/**', '**/voice-samples/**', '**/voice/**'],
     },
   },
   plugins: [paceIngestPlugin()],
