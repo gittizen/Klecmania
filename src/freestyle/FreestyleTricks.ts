@@ -124,6 +124,87 @@ export const BIKE_FREESTYLE: FreestyleTrickDef[] = [
   trick('Z', 'backflipwhip', 'Backflip whip', 'Backflip whip', 10, 'imp'),
 ]
 
+/** Kluzák — pohyby podracera. Lana, motory, výkrut. Člověk zůstává v kokpitu. */
+export const GLIDER_FREESTYLE: FreestyleTrickDef[] = [
+  trick('W', 'cablesnap', 'Napnutí', 'Cable snap', 1, 'none'),
+  trick('A', 'leftengine', 'Levý motor', 'Left engine', 3, 'roll'),
+  trick('S', 'fishtail', 'Smyk', 'Fishtail', 3, 'yaw'),
+  trick('D', 'rightengine', 'Pravý motor', 'Right engine', 3, 'roll'),
+  trick('B', 'nosedown', 'Sklopení', 'Nose down', 2, 'none'),
+  trick('E', 'podspin', 'Otočka', 'Pod spin', 6, 'yaw'),
+  trick('F', 'barrel', 'Výkrut', 'Barrel', 4, 'roll'),
+  trick('G', 'engineswap', 'Prohození', 'Engine swap', 5, 'yaw'),
+  trick('H', 'tuck', 'Průlet', 'Tuck', 4, 'none'),
+  trick('I', 'longbarrel', 'Dlouhý výkrut', 'Long barrel', 5, 'roll'),
+  trick('J', 'doublebarrel', 'Dvojitý výkrut', 'Double barrel', 6, 'roll'),
+  trick('K', 'corkscrew', 'Smršť', 'Corkscrew', 7, 'flipyaw'),
+  trick('L', 'binder', 'Vazba', 'Binder', 6, 'imp'),
+  trick('M', 'enginetip', 'Špička', 'Engine tip', 5, 'kick'),
+  trick('N', 'shortloop', 'Smyčka', 'Short loop', 7, 'imp'),
+  trick('O', 'spin360', '360', '360', 6, 'yaw'),
+  trick('Q', 'shortcables', 'Zkrácení', 'Short cables', 5, 'none'),
+  trick('T', 'spiral', 'Vývrtka', 'Spiral', 8, 'flipyaw'),
+  trick('U', 'onehand', 'Jednou rukou', 'One hand', 4, 'none'),
+  trick('V', 'higharc', 'Most', 'High arc', 7, 'imp'),
+  trick('X', 'doublespin', 'Dvojitá otočka', 'Double spin', 9, 'yaw'),
+  trick('Y', 'triplebarrel', 'Trojitý výkrut', 'Triple barrel', 10, 'roll'),
+  trick('Z', 'barrelspin', 'Výkrut s otočkou', 'Barrel spin', 10, 'flipyaw'),
+]
+
+/** Nimbus — sed na koštěti. Úkroky, vis, výkrut násady. */
+export const NIMBUS_FREESTYLE: FreestyleTrickDef[] = [
+  trick('W', 'kickoff', 'Vyražení', 'Kick-off', 1, 'none'),
+  trick('A', 'slipleft', 'Úkrok vlevo', 'Slip left', 3, 'roll'),
+  trick('S', 'slalom', 'Slalom', 'Slalom', 3, 'yaw'),
+  trick('D', 'slipright', 'Úkrok vpravo', 'Slip right', 3, 'roll'),
+  trick('B', 'hang', 'Vis', 'Hang', 2, 'none'),
+  trick('E', 'shaftspin', 'Otočka na násadě', 'Shaft spin', 6, 'yaw'),
+  trick('F', 'broomroll', 'Překlop', 'Broom roll', 4, 'roll'),
+  trick('G', 'broobarrel', 'Výkrut koštěte', 'Broom barrel', 5, 'roll'),
+  trick('H', 'dive', 'Střemhlav', 'Dive', 6, 'imp'),
+  trick('I', 'sideseat', 'Sed bokem', 'Side seat', 5, 'roll'),
+  trick('J', 'handsoff', 'Ruce pryč', 'Hands off', 4, 'none'),
+  trick('K', 'vertical', 'Kolmo', 'Vertical', 6, 'roll'),
+  trick('L', 'reverseturn', 'Protisměr', 'Reverse turn', 6, 'yaw'),
+  trick('M', 'broomloop', 'Přemet', 'Short loop', 7, 'imp'),
+  trick('N', 'spin360', '360', '360', 6, 'yaw'),
+  trick('O', 'spin540', '540', '540', 7, 'yaw'),
+  trick('Q', 'onehand', 'Jednoruč', 'One hand', 4, 'none'),
+  trick('T', 'shafthang', 'Vis za násadu', 'Shaft hang', 5, 'none'),
+  trick('U', 'lowskim', 'Nízký let', 'Low skim', 4, 'none'),
+  trick('V', 'arch', 'Most', 'Arch', 7, 'imp'),
+  trick('X', 'doubleroll', 'Dvojitý výkrut', 'Double roll', 9, 'roll'),
+  trick('Y', 'tripleroll', 'Trojitý výkrut', 'Triple roll', 10, 'yaw'),
+  trick('Z', 'rollturn', 'Výkrut s obratem', 'Roll turn', 10, 'flipyaw'),
+]
+
+/** Koberec — turecký sed. Koberec se naklání a točí, jezdec zůstává sedět. */
+export const CARPET_FREESTYLE: FreestyleTrickDef[] = [
+  trick('W', 'ripple', 'Zvlnění', 'Ripple', 1, 'none'),
+  trick('A', 'bankleft', 'Náklon vlevo', 'Bank left', 3, 'roll'),
+  trick('S', 'rugskid', 'Smyk', 'Skid', 3, 'yaw'),
+  trick('D', 'bankright', 'Náklon vpravo', 'Bank right', 3, 'roll'),
+  trick('B', 'sag', 'Prohnutí', 'Sag', 2, 'none'),
+  trick('E', 'rugspin', 'Otočka', 'Rug spin', 6, 'yaw'),
+  trick('F', 'corner', 'Cíp', 'Corner lift', 4, 'kick'),
+  trick('G', 'wave', 'Vlnovka', 'Wave', 4, 'roll'),
+  trick('H', 'flatspin', 'Vír', 'Flat spin', 5, 'yaw'),
+  trick('I', 'doublecorner', 'Dvojitý cíp', 'Double corner', 5, 'kick'),
+  trick('J', 'lift', 'Vznos', 'Lift', 4, 'none'),
+  trick('K', 'flatloop', 'Plochá smyčka', 'Flat loop', 6, 'yaw'),
+  trick('L', 'fold', 'Sbalení cípu', 'Fold corner', 6, 'heel'),
+  trick('M', 'circle', 'Kroužení', 'Circle', 6, 'yaw'),
+  trick('N', 'spin360', '360', '360', 6, 'yaw'),
+  trick('O', 'spin540', '540', '540', 7, 'yaw'),
+  trick('Q', 'fringe', 'Třásně', 'Fringe', 5, 'none'),
+  trick('T', 'rugspiral', 'Spirála', 'Spiral', 8, 'flipyaw'),
+  trick('U', 'knees', 'Dlaně na kolenou', 'Hands on knees', 3, 'none'),
+  trick('V', 'rugarch', 'Most koberce', 'Rug arch', 7, 'imp'),
+  trick('X', 'doublespin', 'Dvojitá otočka', 'Double spin', 9, 'yaw'),
+  trick('Y', 'triplespin', 'Trojitý vír', 'Triple spin', 10, 'yaw'),
+  trick('Z', 'bankedspin', 'Vír s náklonem', 'Banked spin', 10, 'flipyaw'),
+]
+
 export function freestyleKindOf(kind: VehicleKind | FreestyleKind): FreestyleKind {
   if (kind === 'skate' || kind === 'skates' || kind === 'bike') return kind
   if (isFsBoardKind(kind as VehicleKind)) return fsBaseKind(kind as VehicleKind)
@@ -131,9 +212,17 @@ export function freestyleKindOf(kind: VehicleKind | FreestyleKind): FreestyleKin
 }
 
 export function freestyleList(kind: VehicleKind | FreestyleKind): FreestyleTrickDef[] {
+  const own =
+    kind === 'glider'
+      ? GLIDER_FREESTYLE
+      : kind === 'nimbus'
+        ? NIMBUS_FREESTYLE
+        : kind === 'carpet'
+          ? CARPET_FREESTYLE
+          : null
   const base = freestyleKindOf(kind)
   const all =
-    base === 'bike' ? BIKE_FREESTYLE : base === 'skates' ? SKATES_FREESTYLE : SKATE_FREESTYLE
+    own ?? (base === 'bike' ? BIKE_FREESTYLE : base === 'skates' ? SKATES_FREESTYLE : SKATE_FREESTYLE)
   return all.filter((tr) => !RESERVED_TRICK_LETTERS.has(tr.letter))
 }
 

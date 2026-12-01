@@ -1,4 +1,5 @@
 import { GAME_STORAGE_NS } from '../input/KeyBindings'
+import { pickHeroicNames } from '../ui/HeroicNames'
 import { loadOrCreatePlayerName } from '../ui/PlayerName'
 import { TRACKS } from '../track/TrackDefs'
 import type { VehicleKind } from '../track/TrackDefs'
@@ -34,7 +35,7 @@ import {
 } from './ChampEconomy'
 
 /** Tratě šampionátu — bez Plácku, pořadí jako v TRACKS. */
-export const CHAMPIONSHIP_TRACKS: string[] = TRACKS.filter((t) => !t.sandbox && !t.warcraftOnly).map((t) => t.id)
+export const CHAMPIONSHIP_TRACKS: string[] = TRACKS.filter((t) => !t.sandbox && !t.warcraftOnly && !t.themeTone).map((t) => t.id)
 
 /** Baby 1 · Malá 3 · Velká 9 = kola na okruhu (ne počet závodů). = Cena. */
 export type ChampLeague = 'baby' | 'small' | 'grand'
@@ -221,58 +222,12 @@ export type ChampRoundResult = {
 }
 
 /** Fallback AI jména (když chybí `rivalNames` v save). */
-export const CHAMP_RIVAL_NAMES = ['Nikola Beran', 'Petra Holá', 'Marek Diviš'] as const
+export const CHAMP_RIVAL_NAMES = ['Bořivoj_Kanec', 'Katka_Mlátička', 'Boxer_Erik'] as const
 
-const RACE_AI_FIRST = [
-  'Adam', 'Tomáš', 'Jakub', 'Martin', 'Petr', 'Honza', 'David', 'Lukáš',
-  'Eva', 'Klára', 'Tereza', 'Nina', 'Sara', 'Michaela', 'Veronika', 'Bára',
-]
-const RACE_AI_LAST_M = [
-  'Novák', 'Svoboda', 'Dvořák', 'Černý', 'Procházka', 'Kučera', 'Veselý', 'Horák',
-  'Němec', 'Pokorný', 'Hájek', 'Král', 'Beneš', 'Fiala', 'Sedláček', 'Urban',
-]
-const RACE_AI_LAST_F = [
-  'Nováková', 'Svobodová', 'Dvořáková', 'Černá', 'Procházková', 'Kučerová', 'Veselá',
-  'Horáková', 'Němcová', 'Pokorná', 'Hájková', 'Králová', 'Benešová', 'Fialová',
-  'Sedláčková', 'Urbanová',
-]
-const RACE_AI_FEMALE = new Set([
-  'Eva', 'Klára', 'Tereza', 'Nina', 'Sara', 'Michaela', 'Veronika', 'Bára',
-])
-
-function czSurnameFor(first: string, lastM: string, lastF: string): string {
-  return RACE_AI_FEMALE.has(first) ? lastF : lastM
-}
-const FS_AI_NAMES = [
-  'Ghost Lane', 'Kerb Kid', 'Night Rail', 'Alley Fox', 'Spray King', 'Roof Rat',
-  'Curb Wolf', 'Neon Thief', 'Block Boss', 'Grind Fox', 'Backside Vic', 'Kickflip Kay',
-  'Wallride Wes', 'Skid Mark', 'Pothole Pete', 'Concrete Kim', 'Rail Rider', 'Wax Dog',
-]
-
-function shuffleInPlace<T>(arr: T[]): T[] {
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    const t = arr[i]!
-    arr[i] = arr[j]!
-    arr[j] = t
-  }
-  return arr
-}
-
-/** 3 unikátní AI jména — FS street/gang, jinak běžná CZ. */
-export function generateChampRivalNames(branch: VehicleBranch): [string, string, string] {
-  if (branch === 'freestyle') {
-    const pool = shuffleInPlace([...FS_AI_NAMES])
-    return [pool[0]!, pool[1]!, pool[2]!]
-  }
-  const firsts = shuffleInPlace([...RACE_AI_FIRST])
-  const lastsM = shuffleInPlace([...RACE_AI_LAST_M])
-  const lastsF = shuffleInPlace([...RACE_AI_LAST_F])
-  return [
-    `${firsts[0]} ${czSurnameFor(firsts[0]!, lastsM[0]!, lastsF[0]!)}`,
-    `${firsts[1]} ${czSurnameFor(firsts[1]!, lastsM[1]!, lastsF[1]!)}`,
-    `${firsts[2]} ${czSurnameFor(firsts[2]!, lastsM[2]!, lastsF[2]!)}`,
-  ]
+/** 3 unikátní hrdinská jména. Stejný fond pro všechny větve. */
+export function generateChampRivalNames(_branch: VehicleBranch): [string, string, string] {
+  const [a, b, c] = pickHeroicNames(3)
+  return [a!, b!, c!]
 }
 
 /** Seed barev AI — fix na celou sezónu (kval → finále). */
@@ -291,9 +246,9 @@ export function champRivalName(career: ChampCareer, rivalIndex: number): string 
   return CHAMP_RIVAL_NAMES[rivalIndex] ?? `AI ${rivalIndex + 1}`
 }
 
-/** Normalizace jména hráče: mezery OK, max 16. */
+/** Normalizace jména hráče: mezery OK, max 18. */
 export function clampPlayerName(raw: string): string {
-  return raw.replace(/\s+/g, ' ').trim().slice(0, 16)
+  return raw.replace(/\s+/g, ' ').trim().slice(0, 18)
 }
 
 export type ChampCareer = {
@@ -681,9 +636,9 @@ function normalizeRivalNames(
   if (Array.isArray(raw) && raw.length >= 3) {
     const names = [0, 1, 2].map((i) => {
       const s = raw[i]
-      return typeof s === 'string' && s.trim() ? clampPlayerName(s) || s.trim().slice(0, 16) : ''
+      return typeof s === 'string' && s.trim() ? clampPlayerName(s) || s.trim().slice(0, 18) : ''
     })
-    if (names.every((n) => n.length > 0)) {
+    if (names.every((n) => n.length > 0) && names.every((n) => !n.includes(' '))) {
       return [names[0]!, names[1]!, names[2]!]
     }
   }

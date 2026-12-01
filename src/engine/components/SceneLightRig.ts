@@ -46,9 +46,13 @@ export class SceneLightRig extends Component {
   /** Posune shadow kameru + sun target na auto — stabilní stíny na velkých okruzích. */
   follow(x: number, z: number): void {
     if (!this.sun) return
-    this.sun.target.position.set(x, 0, z)
+    // Krok stínového texelu, ať mapa neklouže po asfaltu každý snímek
+    const q = 0.35
+    const sx = Math.round(x / q) * q
+    const sz = Math.round(z / q) * q
+    this.sun.target.position.set(sx, 0, sz)
     this.sun.target.updateMatrixWorld()
-    this.sun.position.set(x + this.sunOffset.x, this.sunOffset.y, z + this.sunOffset.z)
+    this.sun.position.set(sx + this.sunOffset.x, this.sunOffset.y, sz + this.sunOffset.z)
     if (this.rim) {
       this.rim.position.set(x + this.rimOffset.x, this.rimOffset.y, z + this.rimOffset.z)
     }

@@ -254,7 +254,8 @@ export function ingestFinishedRace(input: {
   if (!(input.paceMs > 500) || !(input.finishTimeMs > 500)) return null
   if (input.isStage === false && input.totalLaps < 1) return null
   if (input.vehicle === 'scooter') return null
-  if (getTrackDef(input.trackId).warcraftOnly) return null
+  const learnedTrack = getTrackDef(input.trackId)
+  if (learnedTrack.warcraftOnly || learnedTrack.themeTone) return null
   if (!localRateOk(input.trackId)) return null
 
   const tune = input.tuning ?? DEFAULT_PLAYER_TUNING

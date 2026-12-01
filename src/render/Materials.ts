@@ -3,6 +3,30 @@ import type { WorldKind } from '../track/TrackDefs'
 
 const textureCache = new Map<string, THREE.CanvasTexture>()
 
+/** Jemný low-pass — 1px šum v mipmapách jinak při jízdě jiskří. */
+function softenCanvas(src: HTMLCanvasElement, px: number): HTMLCanvasElement {
+  const out = document.createElement('canvas')
+  out.width = src.width
+  out.height = src.height
+  const ctx = out.getContext('2d')!
+  ctx.filter = `blur(${px}px)`
+  ctx.drawImage(src, 0, 0)
+  return out
+}
+
+function publishRepeat(canvas: HTMLCanvasElement, blurPx = 0): THREE.CanvasTexture {
+  const src = blurPx > 0 ? softenCanvas(canvas, blurPx) : canvas
+  const tex = new THREE.CanvasTexture(src)
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = 16
+  tex.minFilter = THREE.LinearMipmapLinearFilter
+  tex.magFilter = THREE.LinearFilter
+  tex.generateMipmaps = true
+  tex.needsUpdate = true
+  return tex
+}
+
 /** Procedurální šum — tráva, omítka, terén. */
 export function noiseTexture(
   key: string,
@@ -40,11 +64,7 @@ export function noiseTexture(
     ctx.fillRect(0, 0, size, size)
   }
 
-  const tex = new THREE.CanvasTexture(canvas)
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
-  tex.colorSpace = THREE.SRGBColorSpace
-  tex.anisotropy = 4
-  tex.needsUpdate = true
+  const tex = publishRepeat(canvas, 0.6)
   textureCache.set(key, tex)
   return tex
 }
@@ -87,7 +107,7 @@ export function matCityRoad(color: number = 0x6a707c): THREE.MeshBasicMaterial {
  * Koleje, agregát, fleky opotřebení.
  */
 function asphaltDetailMap(): THREE.CanvasTexture {
-  const key = 'asphalt-detail-v5'
+  const key = 'asphalt-detail-v6'
   const cached = textureCache.get(key)
   if (cached) return cached
 
@@ -100,14 +120,15 @@ function asphaltDetailMap(): THREE.CanvasTexture {
   ctx.fillStyle = '#d8d9de'
   ctx.fillRect(0, 0, size, size)
 
-  // Agregát
-  for (let i = 0; i < 14000; i++) {
+  // Agregát — větší zrna, ať se v dálce nesypou po pixelech
+  for (let i = 0; i < 4200; i++) {
     const x = Math.random() * size
     const y = Math.random() * size
     const g = 140 + Math.floor(Math.random() * 90)
-    const a = 0.04 + Math.random() * 0.1
+    const a = 0.05 + Math.random() * 0.1
+    const s = 2 + Math.floor(Math.random() * 3)
     ctx.fillStyle = `rgba(${g},${g},${g + 4},${a})`
-    ctx.fillRect(x, y, 1 + (Math.random() > 0.7 ? 1 : 0), 1)
+    ctx.fillRect(x, y, s, s)
   }
 
   // Olejové / opotřebené fleky
@@ -144,12 +165,8 @@ function asphaltDetailMap(): THREE.CanvasTexture {
     ctx.stroke()
   }
 
-  const tex = new THREE.CanvasTexture(canvas)
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
-  tex.colorSpace = THREE.SRGBColorSpace
-  tex.anisotropy = 8
-  tex.repeat.set(14, 14)
-  tex.needsUpdate = true
+  const tex = publishRepeat(canvas, 1.1)
+  tex.repeat.set(6, 6)
   textureCache.set(key, tex)
   return tex
 }
@@ -339,11 +356,7 @@ function richGroundTexture(
     }
   }
 
-  const tex = new THREE.CanvasTexture(canvas)
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
-  tex.colorSpace = THREE.SRGBColorSpace
-  tex.anisotropy = 8
-  tex.needsUpdate = true
+  const tex = publishRepeat(canvas, 1.4)
   textureCache.set(key, tex)
   return tex
 }

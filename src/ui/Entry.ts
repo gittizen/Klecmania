@@ -61,9 +61,9 @@ export class Entry {
   private render(): void {
     const atm = loadAtmosphereSettings()
     const bg =
-      atm.tone === 'moss'
-        ? menuArtForTone(atm.tone, atm.calendarPack, atm.warcraftPack).bg
-        : `${assetUrl('menu/bg-cesko.jpg')}?v=vesnice`
+      atm.tone === 'v032'
+        ? `${assetUrl('menu/bg-cesko.jpg')}?v=vesnice`
+        : menuArtForTone(atm.tone, atm.calendarPack, atm.warcraftPack).bg
     const def = TRACKS.find((t) => t.id === this.currentTrackId) ?? pickWatermarkTrack()
     this.root.innerHTML = `
       <img class="entry-bg" src="${bg}" alt="" decoding="async" />
@@ -75,15 +75,12 @@ export class Entry {
         <div class="patch-note-pop" id="patch-note-pop" role="tooltip">
           <p class="patch-note-date">${t('entry.patchDate')}</p>
           <p class="patch-note-title">${t('entry.patchTitle')}</p>
-          <ul class="patch-note-list">
-            <li>${t('entry.patch1')}</li>
-            <li>${t('entry.patch2')}</li>
-            <li>${t('entry.patch3')}</li>
-            <li>${t('entry.patch4')}</li>
-            <li>${t('entry.patch5')}</li>
-            <li>${t('entry.patch6')}</li>
-            <li>${t('entry.patch7')}</li>
-          </ul>
+          <p class="patch-note-hello">${t('entry.patchHello')}</p>
+          <p class="patch-note-future">${t('entry.patchTale')}</p>
+          <p class="patch-note-future">${t('entry.patchTricks')}</p>
+          <p class="patch-note-future">${t('entry.patchRandom')}</p>
+          <p class="patch-note-future">${t('entry.patchScooter')}</p>
+          <p class="patch-note-future">${t('entry.patchRide')}</p>
           <p class="patch-note-future">${t('entry.patchFuture')}</p>
           <p class="patch-note-prefer">${t('entry.patchPrefer')}</p>
         </div>
@@ -96,6 +93,16 @@ export class Entry {
       <p class="entry-content-warn">${t('entry.contentWarn')}</p>
     `
     bindLangToggle(this.root, () => this.render())
+    const note = this.root.querySelector('.patch-note')
+    const noteBtn = this.root.querySelector<HTMLButtonElement>('.patch-note-btn')
+    noteBtn?.addEventListener('click', (e) => {
+      e.preventDefault()
+      e.stopPropagation()
+      note?.classList.toggle('is-open')
+      const open = note?.classList.contains('is-open') ?? false
+      noteBtn.setAttribute('aria-expanded', open ? 'true' : 'false')
+      if (!open) noteBtn.blur()
+    })
   }
 
   private startWatermarkRotation(): void {

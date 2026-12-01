@@ -34,6 +34,7 @@ import { easternZoneAt } from '../track/EasternKingdoms'
 import { pandariaZoneAt } from '../track/Pandaria'
 import { northrendZoneAt } from '../track/Northrend'
 import {
+  clampOpponentsToCategory,
   loadRaceSettings,
   peekPersistedReverse,
   randomOpponents,
@@ -200,8 +201,13 @@ export class Game {
   private fpsFrames = 0
   private fpsShown = 60
   private shadowCasterAcc = 0
-  /** Auto bloom throttle při dropu pod 55 FPS. */
-  private bloomThrottled = false
+  /** Strop, který zvolil hráč nebo odhad zařízení. Auto jde jen dolů a zase k němu. */
+  private visualCeiling: VisualSettingsValues = loadVisualSettings()
+  /** Násobič rozlišení, když ani vypnutý bloom a stíny nedrží 60. */
+  private renderScaleMul = 1
+  private fpsBad = 0
+  private fpsGood = 0
+  private raceWarmup = 0
 
   private get scene(): THREE.Scene {
     return this.engine.world.scene
@@ -344,6 +350,10 @@ export class Game {
           this.applyTheme(this.track.def)
         }
         saveVisualSettings(this.visual)
+        this.visualCeiling = { ...this.visual }
+        this.renderScaleMul = 1
+        this.fpsBad = 0
+        this.fpsGood = 0
         this.mirror.setEnabled(this.visual.rearMirror)
         this.hud.setMirrorFrame(this.visual.rearMirror && this.mode === 'race')
         this.applyVisual()
@@ -786,7 +796,7 @@ export class Game {
         name: payload.name,
         color: this.lastColor || PLAYER_COLORS[0]!,
         trackId: payload.trackId,
-        laps: this.lastMpLaps,
+        laps: payload.laps && getTrackDef(payload.trackId).loop ? payload.laps : 1,
       })
     } else {
       this.isHost = false
@@ -828,6 +838,9 @@ export class Game {
       this.isHost = room.hostId === this.net.playerId
       this.lastTrackId = room.trackId
       this.lastMpLaps = room.laps
+      if (this.isHost && (!getTrackDef(room.trackId).loop || getTrackDef(room.trackId).sandbox) && room.laps !== 1) {
+        this.net.send({ type: 'setLaps', laps: 1 })
+      }
       const link = roomLink(room.code, this.publicWsUrl || this.net.lastUrl)
       this.menu.setLobby(room, link, this.isHost, '', this.net.playerId)
       return
@@ -1032,7 +1045,7 @@ export class Game {
     this.hud.setOnlineRace(true)
     this.menu.hide()
     this.mode = 'race'
-    laps = clampRaceLaps(laps)
+    laps = getTrackDef(trackId).loop && !getTrackDef(trackId).sandbox ? clampRaceLaps(laps) : 1
     this.resetEscEdge()
     this.input.prepareForRace()
     this.lastTrackId = trackId
@@ -1301,6 +1314,9 @@ export class Game {
   }
 
   private loadTrack(trackId: string, vehicle: VehicleKind, playerTuning: PlayerTuningValues): void {
+    this.raceWarmup = 0
+    this.fpsBad = 0
+    this.fpsGood = 0
     this.input.reloadBindings()
     this.recordsSaved = false
     const base = getTrackDef(trackId)
@@ -1328,10 +1344,17 @@ export class Game {
     let opponents: [VehicleKind, VehicleKind, VehicleKind]
     if (champCareer && !champCareer.done) {
       opponents = champCareer.rivals
-    } else if (this.multiplayer || !this.raceSettings.randomOpponentsEachRace) {
+    } else if (this.multiplayer) {
+      opponents = clampOpponentsToCategory(
+        this.raceSettings.opponents,
+        vehicle,
+        false,
+        this.raceSettings.allOpponents,
+      )
+    } else if (!this.raceSettings.randomOpponentsEachRace) {
       opponents = this.raceSettings.opponents
     } else {
-      opponents = randomOpponents(vehicle, false)
+      opponents = randomOpponents(vehicle, false, this.raceSettings.allOpponents)
       this.raceSettings.opponents = opponents
       saveRaceSettings(this.raceSettings)
     }
@@ -1419,16 +1442,18 @@ export class Game {
 
   private syncKalimdorZone(dt = 0): void {
     const id = this.track.def.id
+    const progress = this.player?.trackT ?? 0
+    const place = this.track.storyPlace(progress)
     const zone =
       id === 'kalimdor'
-        ? kalimdorZoneAt(this.player?.trackT ?? 0)
+        ? kalimdorZoneAt(progress)
         : id === 'eastern'
-          ? easternZoneAt(this.player?.trackT ?? 0)
+          ? easternZoneAt(progress)
           : id === 'pandaria'
-            ? pandariaZoneAt(this.player?.trackT ?? 0)
+            ? pandariaZoneAt(progress)
             : id === 'northrend'
-              ? northrendZoneAt(this.player?.trackT ?? 0)
-              : null
+              ? northrendZoneAt(progress)
+              : place
     if (!zone) return
     if (this.race.phase !== 'countdown' && this.race.phase !== 'racing') return
     if (zone.name !== this.kalimdorZone) {
@@ -1660,9 +1685,7 @@ export class Game {
     const effective: VisualSettingsValues =
       city && this.visual.quality !== 'cinematic'
         ? { quality: 'perf', bloom: false, shadows: false, rearMirror: false }
-        : this.bloomThrottled && this.visual.bloom
-          ? { ...this.visual, bloom: false }
-          : this.visual
+        : this.visual
     this.engine.render.applyVisual(effective, this.lightRig.getSun())
     this.applyShadowCasters(effective.shadows)
     this.onResize()
@@ -1714,7 +1737,7 @@ export class Game {
         : q === 'balanced'
           ? 0.92
           : 1
-    this.engine.render.resize(w, h, scale)
+    this.engine.render.resize(w, h, scale * this.renderScaleMul)
     this.cams.distScale = mobileCamDist()
     applyHudScale(this.controlFeel.hudScale, mobileUiFactor())
   }
@@ -1733,6 +1756,113 @@ export class Game {
     this.lastTriangles = info.render.triangles
   }
 
+  /**
+   * Drží kolem 60 snímků. První 4 s závodu nechá na pokoji (nájezd tratě),
+   * pak po 2,5 s pod 54 uberá a po 8 s nad 70 vrací až ke stropu z nastavení.
+   */
+  private tuneQualityForFps(sampleSec: number): void {
+    if (this.mode !== 'race' || this.race.phase !== 'racing' || this.paused || this.lastTrackId === 'city') {
+      if (this.mode !== 'race') this.raceWarmup = 0
+      return
+    }
+    if (this.raceWarmup < 4) {
+      this.raceWarmup += sampleSec
+      return
+    }
+    if (this.fpsShown < 54) {
+      this.fpsGood = 0
+      this.fpsBad += sampleSec
+      if (this.fpsBad >= 2.5) {
+        this.fpsBad = 0
+        this.stepQuality(-1)
+      }
+      return
+    }
+    if (this.fpsShown >= 70) {
+      this.fpsBad = 0
+      this.fpsGood += sampleSec
+      if (this.fpsGood >= 8) {
+        this.fpsGood = 0
+        this.stepQuality(1)
+      }
+      return
+    }
+    this.fpsBad = 0
+    this.fpsGood = 0
+  }
+
+  private stepQuality(dir: -1 | 1): void {
+    if (dir < 0) {
+      if (this.visual.quality === 'cinematic') {
+        this.commitAutoVisual({
+          ...this.visual,
+          quality: 'balanced',
+          ...visualFlagsForQuality('balanced'),
+          rearMirror: this.visual.rearMirror,
+        })
+        return
+      }
+      if (this.visual.bloom) {
+        this.commitAutoVisual({ ...this.visual, bloom: false })
+        return
+      }
+      if (this.visual.shadows) {
+        this.commitAutoVisual({ ...this.visual, shadows: false })
+        return
+      }
+      if (this.visual.rearMirror) {
+        this.commitAutoVisual({ ...this.visual, rearMirror: false })
+        return
+      }
+      if (this.renderScaleMul > 0.74) {
+        this.renderScaleMul = Math.max(0.72, Math.round(this.renderScaleMul * 0.85 * 100) / 100)
+        this.onResize()
+        return
+      }
+      if (this.visual.quality !== 'perf') {
+        this.commitAutoVisual({
+          ...this.visual,
+          quality: 'perf',
+          bloom: false,
+          shadows: false,
+          rearMirror: false,
+        })
+      }
+      return
+    }
+    const cap = this.visualCeiling
+    if (this.renderScaleMul < 0.99) {
+      this.renderScaleMul = Math.min(1, Math.round((this.renderScaleMul + 0.12) * 100) / 100)
+      this.onResize()
+      return
+    }
+    if (!this.visual.shadows && cap.shadows) {
+      this.commitAutoVisual({ ...this.visual, shadows: true })
+      return
+    }
+    if (!this.visual.bloom && cap.bloom) {
+      this.commitAutoVisual({ ...this.visual, bloom: true })
+      return
+    }
+    if (this.visual.quality !== 'cinematic' && cap.quality === 'cinematic') {
+      this.commitAutoVisual({
+        ...this.visual,
+        quality: 'cinematic',
+        bloom: cap.bloom,
+        shadows: cap.shadows,
+        rearMirror: this.visual.rearMirror,
+      })
+    }
+  }
+
+  private commitAutoVisual(next: VisualSettingsValues): void {
+    this.visual = next
+    saveVisualSettings(this.visual)
+    this.mirror.setEnabled(this.visual.rearMirror)
+    this.hud.setMirrorFrame(this.visual.rearMirror && this.mode === 'race')
+    this.applyVisual()
+  }
+
   private tickPerf(dt: number): void {
     this.fpsAcc += dt
     this.fpsFrames++
@@ -1740,16 +1870,7 @@ export class Game {
     this.fpsShown = Math.round(this.fpsFrames / this.fpsAcc)
     this.fpsAcc = 0
     this.fpsFrames = 0
-    // Bloom auto-throttle: pod 55 vypni. Zpět, až zase drží aspoň 60 nebo víc, když to displej umí.
-    if (this.visual.bloom && this.visual.quality !== 'perf' && this.lastTrackId !== 'city') {
-      if (!this.bloomThrottled && this.fpsShown < 55) {
-        this.bloomThrottled = true
-        this.applyVisual()
-      } else if (this.bloomThrottled && this.fpsShown >= 60) {
-        this.bloomThrottled = false
-        this.applyVisual()
-      }
-    }
+    this.tuneQualityForFps(0.5)
     this.hud.setPerf(this.fpsShown, this.lastDrawCalls)
     const w = window as unknown as {
       __klecPerf?: { fps: number; draws: number; tris: number; track: string }

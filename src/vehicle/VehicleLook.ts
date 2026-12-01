@@ -37,9 +37,10 @@ export const DEFAULT_VEHICLE_LOOK: VehicleLook = {
   helm: PAINT_COLOR_CHOICES[6]!,
 }
 
-export type VehicleBranch = 'freestyle' | 'auto' | 'moto' | 'monster'
+export type VehicleBranch = 'freestyle' | 'auto' | 'moto' | 'monster' | 'exotic'
 
 export function vehicleBranch(kind: VehicleKind): VehicleBranch {
+  if (kind === 'glider' || kind === 'nimbus' || kind === 'carpet') return 'exotic'
   if (
     kind === 'skate' ||
     kind === 'skates' ||
@@ -77,7 +78,6 @@ export function kindsInBranch(branch: VehicleBranch): VehicleKind[] {
   // Pořadí = max km/h sestupně (UI: nejrychlejší nahoře)
   switch (branch) {
     case 'freestyle':
-      // Rychlost sestupně (UI nahoře nejrychlejší)
       return [
         'rocketBike',
         'rocketSkates',
@@ -88,6 +88,8 @@ export function kindsInBranch(branch: VehicleBranch): VehicleKind[] {
         'scooter',
         'rocketScooter',
       ]
+    case 'exotic':
+      return ['glider', 'nimbus', 'carpet']
     case 'moto':
       return ['moto', 'naked', 'harley', 'enduro', 'kroska']
     case 'monster':
@@ -111,7 +113,10 @@ export function vehicleHasRider(kind: VehicleKind): boolean {
     kind === 'rocketScooter' ||
     kind === 'rocketSkate' ||
     kind === 'rocketSkates' ||
-    kind === 'rocketBike'
+    kind === 'rocketBike' ||
+    kind === 'glider' ||
+    kind === 'nimbus' ||
+    kind === 'carpet'
   )
 }
 
@@ -127,7 +132,10 @@ export function vehicleHasHelm(kind: VehicleKind): boolean {
     kind === 'bike' ||
     kind === 'rocketSkate' ||
     kind === 'rocketSkates' ||
-    kind === 'rocketBike'
+    kind === 'rocketBike' ||
+    kind === 'glider' ||
+    kind === 'nimbus' ||
+    kind === 'carpet'
   )
 }
 

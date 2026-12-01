@@ -681,8 +681,8 @@ html.portrait-blocked #app {
 @media (max-width: 720px) {
   .hud-bottom {
     left: 12px;
-    bottom: 14px;
-    transform: scale(0.88);
+    bottom: max(168px, calc(env(safe-area-inset-bottom) + 148px));
+    transform: scale(0.82);
     transform-origin: left bottom;
   }
 }
@@ -1380,7 +1380,7 @@ html.portrait-blocked #app {
   --gta-pad-y: 28px;
   --gta-pad-x: 28px;
   --gta-pad-b: 16px;
-  --gta-footer-h: 72px;
+  --gta-footer-h: 76px;
 
   width: var(--gta-shell-w);
   height: var(--gta-shell-h);
@@ -1423,11 +1423,11 @@ html.portrait-blocked #app {
   max-width: none;
   margin-top: 10px;
   margin-bottom: 0;
-  padding-top: 12px;
-  padding-bottom: max(6px, env(safe-area-inset-bottom));
-  height: var(--gta-footer-h, 72px);
-  min-height: var(--gta-footer-h, 72px);
-  max-height: var(--gta-footer-h, 72px);
+  --nav-inset: 16px;
+  padding: var(--nav-inset);
+  height: var(--gta-footer-h, 76px);
+  min-height: var(--gta-footer-h, 76px);
+  max-height: var(--gta-footer-h, 76px);
   box-sizing: border-box;
   align-items: center;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
@@ -1441,7 +1441,7 @@ html.portrait-blocked #app {
     --gta-pad-y: 16px;
     --gta-pad-x: 18px;
     --gta-pad-b: 12px;
-    --gta-footer-h: 64px;
+    --gta-footer-h: 76px;
   }
 }
 
@@ -1455,7 +1455,7 @@ html.portrait-blocked #app {
     --gta-pad-y: 16px;
     --gta-pad-x: 14px;
     --gta-pad-b: 8px;
-    --gta-footer-h: 78px;
+    --gta-footer-h: 76px;
     width: min(1080px, 100%);
     max-width: 100%;
   }
@@ -1471,7 +1471,6 @@ html.portrait-blocked #app {
 
   .menu-panel-dock > .menu-nav-back,
   .menu-panel-dock > .menu-nav-back--flow {
-    padding-bottom: max(10px, env(safe-area-inset-bottom, 0px));
     z-index: 6;
   }
 }
@@ -1561,7 +1560,10 @@ html.portrait-blocked #app {
 .mobile-scheme-row,
 .bind-row[data-allow-portrait],
 .bind-row[data-mobile-scheme],
-.menu-settings .bind-row[role='button'] {
+.menu-settings .bind-row[role='button'],
+.menu-tracks .bind-row[role='checkbox'],
+.menu-vehicles .bind-row[role='button'],
+.menu-vehicles .bind-row[role='checkbox'] {
   grid-template-columns: 1fr auto;
   padding: 10px 12px;
   border: 1px solid rgba(255, 255, 255, 0.12);
@@ -1573,7 +1575,10 @@ html.portrait-blocked #app {
 .mobile-scheme-row.active,
 .bind-row[data-allow-portrait].active,
 .bind-row[data-mobile-scheme].active,
-.menu-settings .bind-row[role='button'].active {
+.menu-settings .bind-row[role='button'].active,
+.menu-tracks .bind-row[role='checkbox'].active,
+.menu-vehicles .bind-row[role='button'].active,
+.menu-vehicles .bind-row[role='checkbox'].active {
   border-color: color-mix(in srgb, var(--menu-accent, #c4a574) 70%, transparent);
   background: rgba(255, 255, 255, 0.08);
 }
@@ -1646,7 +1651,7 @@ html.portrait-blocked #app {
 }
 
 .bind-key {
-  min-width: 72px;
+  min-width: 88px;
   padding: 10px 12px;
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 8px;
@@ -1687,8 +1692,36 @@ html.portrait-blocked #app {
   }
 }
 
-.bind-row-trick .bind-key {
-  min-width: 88px;
+.choice-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.choice-grid.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.choice-grid.cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.choice-grid > .bind-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  margin: 0;
+  min-height: 72px;
+  height: 100%;
+}
+
+.choice-grid > .bind-row .bind-name,
+.choice-grid > .bind-row strong {
+  white-space: normal;
+  line-height: 1.2;
 }
 
 .lb-tabs {
@@ -2112,6 +2145,8 @@ html.portrait-blocked #app {
 
 .brand-lockup-menu .brand-title {
   font-size: clamp(40px, 8vw, 72px);
+  line-height: 1.12;
+  padding: 0.04em 0.12em 0.06em 0;
 }
 
 .brand-klec {
@@ -2475,8 +2510,8 @@ html.portrait-blocked #app {
   position: absolute;
   top: calc(100% + 8px);
   left: 0;
-  width: min(420px, 86vw);
-  max-height: min(70vh, 520px);
+  width: min(420px, calc(100vw - 36px));
+  max-height: min(70vh, calc(100dvh - 88px));
   overflow: auto;
   padding: 14px 16px 12px;
   border-radius: 14px;
@@ -2486,8 +2521,7 @@ html.portrait-blocked #app {
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
 }
 
-.patch-note:hover .patch-note-pop,
-.patch-note:focus-within .patch-note-pop {
+.patch-note.is-open .patch-note-pop {
   display: block;
 }
 
@@ -2506,6 +2540,14 @@ html.portrait-blocked #app {
   letter-spacing: 0.04em;
 }
 
+.patch-note-hello {
+  margin: 0 0 8px;
+  font-family: "Barlow Condensed", "Instrument Sans", sans-serif;
+  font-size: 26px;
+  letter-spacing: 0.03em;
+  line-height: 1.1;
+}
+
 .patch-note-list {
   margin: 0;
   padding-left: 1.1em;
@@ -2515,6 +2557,22 @@ html.portrait-blocked #app {
 
 .patch-note-list li + li {
   margin-top: 6px;
+}
+
+.patch-note-list ul {
+  margin: 4px 0 0;
+  padding-left: 1.1em;
+}
+
+.patch-note-list ul li + li {
+  margin-top: 2px;
+}
+
+.track-subgroup {
+  margin: 10px 0 4px;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  opacity: 0.82;
 }
 
 .patch-note-future,
@@ -2850,8 +2908,14 @@ html.portrait-blocked #app {
   position: relative;
   z-index: 1;
   min-width: 120px;
+  height: 44px;
   min-height: 44px;
-  padding: 12px 18px;
+  max-height: 44px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 18px;
   font-size: 15px;
   touch-action: manipulation;
   pointer-events: auto;
@@ -2879,11 +2943,11 @@ html.portrait-blocked #app {
 .gta-home > .menu-nav-back--flow {
   margin-top: 10px;
   margin-bottom: 0;
-  padding-top: 12px;
-  padding-bottom: max(6px, env(safe-area-inset-bottom));
-  height: var(--gta-footer-h, 72px);
-  min-height: var(--gta-footer-h, 72px);
-  max-height: var(--gta-footer-h, 72px);
+  --nav-inset: 16px;
+  padding: var(--nav-inset);
+  height: var(--gta-footer-h, 76px);
+  min-height: var(--gta-footer-h, 76px);
+  max-height: var(--gta-footer-h, 76px);
   box-sizing: border-box;
   align-items: center;
   flex-shrink: 0;
@@ -2896,12 +2960,12 @@ html.portrait-blocked #app {
 
 .menu-nav-back--flow {
   margin-top: auto;
-  margin-bottom: 8px;
-  padding-top: 12px;
-  padding-bottom: max(4px, env(safe-area-inset-bottom));
-  height: 68px;
-  min-height: 68px;
-  max-height: 68px;
+  margin-bottom: 0;
+  --nav-inset: 16px;
+  padding: var(--nav-inset);
+  height: var(--gta-footer-h, 76px);
+  min-height: var(--gta-footer-h, 76px);
+  max-height: var(--gta-footer-h, 76px);
   box-sizing: border-box;
   align-items: center;
 }
@@ -3629,7 +3693,7 @@ button.menu-start:disabled {
   --gta-pad-b: 16px;
   --gta-hero-mb: 22px;
   --gta-hero-h: calc(clamp(56px, 9vw, 78px) + 2.75rem);
-  --gta-footer-h: 72px;
+  --gta-footer-h: 76px;
   --gta-tile-row1: minmax(0, 1fr);
   --gta-tile-row2: minmax(0, 0.55fr);
   --gta-tiles-gap: 16px;
@@ -3663,10 +3727,11 @@ button.menu-start:disabled {
   max-width: 640px;
   height: var(--gta-hero-h);
   min-height: var(--gta-hero-h);
-  max-height: var(--gta-hero-h);
-  overflow: hidden;
+  max-height: none;
+  overflow: visible;
   flex-shrink: 0;
   box-sizing: border-box;
+  padding: 6px 10px 4px 4px;
 }
 
 /* Scrollovací střed (pit / série / liga / trophy) — shell se neroztahuje */
@@ -3721,8 +3786,8 @@ button.menu-start:disabled {
   align-items: stretch;
   max-width: 100%;
   margin: 0 auto;
-  overflow: hidden;
-  padding-bottom: 0;
+  overflow: visible;
+  padding: 14px 18px 28px;
   box-sizing: border-box;
 }
 
@@ -5183,8 +5248,7 @@ button.menu-start:disabled {
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 18px;
-  padding: 22px 20px;
-  text-align: left;
+  padding: 26px 28px 26px 32px;
   color: #fff;
   cursor: pointer;
   background:
@@ -5194,9 +5258,10 @@ button.menu-start:disabled {
   transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
+  justify-content: center;
   align-items: flex-start;
-  gap: 4px;
+  text-align: left;
+  gap: 8px;
   min-height: 120px;
   min-width: 0;
 }
@@ -5249,49 +5314,114 @@ summary:focus-visible {
 .gta-tile-hero {
   grid-row: 1 / span 2;
   min-height: 360px;
-  padding: 28px 24px;
+  justify-content: flex-end;
+  padding: 32px 36px 36px 40px;
 }
 
 .gta-tile-kicker {
   display: block;
-  width: 100%;
-  margin: 0;
+  width: auto;
+  max-width: calc(100% - 8px);
+  margin: 0 0 4px;
   font-size: 12px;
   line-height: 1.2;
   letter-spacing: 0.22em;
   text-transform: uppercase;
   opacity: 0.7;
+  text-align: left;
 }
 
 .gta-tile-label {
   display: block;
-  width: 100%;
+  width: auto;
+  max-width: 100%;
   margin: 0;
   font-family: "Barlow Condensed", "Instrument Sans", sans-serif;
-  font-size: clamp(16px, 2.4vw, 34px);
+  font-size: clamp(28px, 2.8vw, 40px);
   font-weight: 400;
   letter-spacing: 0.04em;
-  line-height: 1.1;
-  overflow-wrap: anywhere;
-  hyphens: auto;
+  line-height: 1.05;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.gta-tile-hero .gta-tile-label {
+  font-size: clamp(34px, 3.4vw, 48px);
 }
 
 .gta-tile-sub {
+  position: static;
   display: block;
   width: 100%;
   margin: 0;
-  font-size: 14px;
+  font-size: 13px;
   opacity: 0.78;
-  line-height: 1.3;
-  max-width: 28ch;
+  line-height: 1.2;
+  max-width: 100%;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-/* Domů / setup: stejná výška titulku, zarovnání odspodu */
-.gta-tiles-home3 > .gta-tile > .gta-tile-label,
-.gta-tiles-setup > .gta-tile > .gta-tile-label {
-  line-height: 1.1;
-  min-height: 1.1em;
+.gta-tiles-setup .gta-tile-setup {
+  justify-content: center;
 }
+
+.gta-tiles-setup .gta-tile-hero .gta-tile-sub {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
+  line-height: 1.35;
+}
+
+@media (max-height: 520px) {
+  .gta-tiles-setup .gta-tile-hero {
+    padding: 12px 24px 16px 28px;
+  }
+}
+
+.gta-tile-line {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.gta-tile-line .gta-tile-label {
+  flex: 0 0 auto;
+}
+
+.gta-tile-aside {
+  font-size: 16px;
+  line-height: 1.2;
+  opacity: 0.86;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.gta-tile-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.gta-veh-ico {
+  width: 30px;
+  height: 30px;
+  display: block;
+}
+
+/* Velký titulek drží svou výšku. Malý řádek pod ním je mimo tok, ať ho neposouvá. */
 
 /* Menu 3 šamp (brief) + hub: stejný textový pás kicker / label / sub */
 .gta-tiles-champ-brief .gta-tile-kicker,
@@ -5306,24 +5436,26 @@ summary:focus-visible {
 
 .gta-tiles-champ-brief .gta-tile-label,
 .gta-tiles-champ-hub .gta-tile-label {
-  min-height: 1.15em;
-  line-height: 1.15;
-  font-size: clamp(20px, 2.6vw, 34px);
+  min-height: 0;
+  line-height: 1.05;
+  font-size: clamp(28px, 2.8vw, 40px);
+  white-space: nowrap;
 }
 
 .gta-tiles-champ-brief .gta-tile-hero .gta-tile-label {
-  font-size: clamp(24px, 3.2vw, 40px);
+  font-size: clamp(34px, 3.4vw, 48px);
 }
 
 .gta-tiles-champ-brief .gta-tile-sub,
 .gta-tiles-champ-hub .gta-tile-sub {
   min-height: 0;
-  max-height: none;
-  line-height: 1.3;
-  max-width: 100%;
+  max-height: 1.2em;
+  line-height: 1.2;
+  max-width: none;
   display: block;
-  overflow: visible;
-  white-space: normal;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .hold-track.is-hidden {
@@ -5375,16 +5507,21 @@ summary:focus-visible {
     --gta-pad-x: 12px;
     --gta-pad-b: 10px;
     --gta-hero-mb: 10px;
-    --gta-footer-h: 64px;
+    --gta-footer-h: 76px;
     --gta-tiles-gap: 8px;
   }
 
   .gta-home .gta-tile,
   .gta-home .gta-tile-hero,
   .gta-home .gta-tile-setup {
-    padding: 12px 10px;
+    padding: 18px 18px 20px 22px;
     min-height: 0;
     overflow: hidden;
+  }
+
+  .gta-home .gta-tile-hero {
+    justify-content: flex-end;
+    padding: 18px 20px 24px 24px;
   }
 
   .gta-tile-kicker {
@@ -5397,20 +5534,34 @@ summary:focus-visible {
   }
 
   .gta-tile-label {
-    font-size: clamp(15px, 4.6vw, 22px);
+    font-size: clamp(26px, 6vw, 34px);
     letter-spacing: 0.02em;
-    line-height: 1.08;
+    line-height: 1.05;
+    margin-bottom: 0;
+  }
+
+  .gta-tile-hero .gta-tile-label {
+    font-size: clamp(30px, 7vw, 40px);
   }
 
   .gta-tile-sub {
-    font-size: 11px;
-    line-height: 1.25;
-    max-width: 100%;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
+    position: static;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    font-size: 12px;
+    line-height: 1.2;
+    display: block;
+    white-space: nowrap;
     overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .gta-tiles-setup .gta-tile-hero .gta-tile-sub {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: unset;
+    line-height: 1.35;
   }
 
   .gta-home .gta-tiles-champ-brief .gta-tile,
@@ -5429,8 +5580,8 @@ summary:focus-visible {
 
   .gta-tiles-champ-brief .gta-tile-label,
   .gta-tiles-champ-hub .gta-tile-label {
-    font-size: clamp(15px, 4.6vw, 22px);
-    white-space: normal;
+    font-size: clamp(24px, 5.6vw, 32px);
+    white-space: nowrap;
   }
 
   .gta-tiles-champ-brief .gta-tile-sub,
@@ -5454,7 +5605,7 @@ summary:focus-visible {
   }
 
   .gta-tiles-champ-hub .gta-tile-label {
-    font-size: clamp(16px, 5vw, 24px);
+    font-size: clamp(22px, 5.2vw, 30px);
   }
 
   .gta-tiles-champ-starter .gta-tile-jet-split {
@@ -5506,7 +5657,7 @@ summary:focus-visible {
     --gta-pad-b: 8px;
     --gta-hero-mb: 6px;
     --gta-hero-h: 64px;
-    --gta-footer-h: 52px;
+    --gta-footer-h: 76px;
     --gta-tile-row1: minmax(0, 1fr);
     --gta-tile-row2: minmax(0, 0.55fr);
     --gta-tiles-gap: 8px;
@@ -7018,7 +7169,7 @@ summary:focus-visible {
   left: 0;
   right: 0;
   bottom: 0;
-  height: 50vh;
+  height: min(22vh, 150px);
   touch-action: none;
   z-index: 2;
 }

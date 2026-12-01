@@ -31,6 +31,9 @@ export const CATALOG_MAX_KMH: Record<VehicleKind, number> = {
   rocketSkate: 100,
   rocketSkates: 117,
   rocketBike: 133,
+  glider: 266,
+  nimbus: 234,
+  carpet: 200,
   scooter: 2,
   rocketScooter: 2,
 }
@@ -81,6 +84,9 @@ const BIKE_CAP = capForTarget(SKATE_DF, CATALOG_MAX_KMH.bike)
 const ROCKET_SKATE_CAP = capForTarget(SKATE_DF, CATALOG_MAX_KMH.rocketSkate)
 const ROCKET_SKATES_CAP = capForTarget(SKATE_DF, CATALOG_MAX_KMH.rocketSkates)
 const ROCKET_BIKE_CAP = capForTarget(SKATE_DF, CATALOG_MAX_KMH.rocketBike)
+const GLIDER_CAP = capForTarget(SKATE_DF, CATALOG_MAX_KMH.glider)
+const NIMBUS_CAP = capForTarget(SKATE_DF, CATALOG_MAX_KMH.nimbus)
+const CARPET_CAP = capForTarget(SKATE_DF, CATALOG_MAX_KMH.carpet)
 
 /** Relativní strop rychlosti vozidla (pro přepočet AI tempa). */
 export function speedCapMultFor(kind: VehicleKind): number {
@@ -90,6 +96,9 @@ export function speedCapMultFor(kind: VehicleKind): number {
   if (kind === 'rocketSkate') return ROCKET_SKATE_CAP
   if (kind === 'rocketSkates') return ROCKET_SKATES_CAP
   if (kind === 'rocketBike') return ROCKET_BIKE_CAP
+  if (kind === 'glider') return GLIDER_CAP
+  if (kind === 'nimbus') return NIMBUS_CAP
+  if (kind === 'carpet') return CARPET_CAP
   if (kind === 'moto') return MOTO_CAP
   if (kind === 'harley') return HARLEY_CAP
   if (kind === 'naked') return NAKED_CAP
@@ -145,6 +154,10 @@ export function profileForKind(
   kind: VehicleKind,
   playerTuning?: PlayerTuningValues,
 ): Partial<VehicleTuning> {
+  if (kind === 'glider' || kind === 'nimbus' || kind === 'carpet') {
+    const kin = kind === 'glider' ? 'rocketBike' : kind === 'nimbus' ? 'rocketSkates' : 'rocketSkate'
+    return { ...profileForKind(kin, playerTuning), speedCapMult: speedCapMultFor(kind) }
+  }
   if (kind === 'scooter' || kind === 'rocketScooter') {
     return {
       power: 2,

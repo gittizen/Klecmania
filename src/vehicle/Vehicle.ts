@@ -72,6 +72,8 @@ export class Vehicle {
   private wheeliePitch = 0
   /** Výška nad tratí při triku / rampě */
   private airY = 0
+  /** Jen vizuální vznášení Bájných. Fyzika a airY se nemění. */
+  private hoverPhase = 0
   private pushPhase = 0
   private recoverLeft = 0
   private bounceCd = 0
@@ -107,7 +109,11 @@ export class Vehicle {
   /** Plácek: trik po skokánku drží ve vzduchu, dokud trik nedoběhne. */
   private rampHoldForTrick = false
   private rampVy = 0
+  /** Skokánek + trik: jeden pop, ať trik skončí ještě ve vzduchu. */
+  private trickJumpPopped = false
   private rampCd = 0
+  /** Progress v okamžiku pádu — nasednutí jde na poslední projetý checkpoint. */
+  private deathT = 0
   /** Místo odrazu — nedoletěný skok se sem vrací, ne dopředu za checkpoint. */
   private jumpFrom: { x: number; z: number; t: number; heading: number } | null = null
   private jumpLanded = false
@@ -276,6 +282,7 @@ export class Vehicle {
     this.currentLapStart = raceTimeMs
     this.armedForLap = false
     this.trackT = 0
+    this.deathT = 0
     this.groundY = 0
     this.pitch = 0
     this.lean = 0
@@ -311,6 +318,7 @@ export class Vehicle {
     this.rampAirborne = false
     this.rampHoldForTrick = false
     this.rampVy = 0
+    this.trickJumpPopped = false
     this.rampCd = 0
     this.jumpFrom = null
     this.jumpLanded = false
@@ -554,6 +562,8 @@ export class Vehicle {
     this.rampAirborne = false
     this.rampHoldForTrick = false
     this.rampVy = 0
+    this.trickJumpPopped = false
+    this.deathT = this.trackT
     this.jumpFrom = null
     this.jumpLanded = false
     this.pushAmount = 0
@@ -622,6 +632,7 @@ export class Vehicle {
           this.jumpLanded = false
           this.rampVy = Math.min(22, 5.5 + spd * pad.launch)
           this.physics.speed += pad.boost * Math.sign(this.physics.speed || 1)
+          if (this.trick !== 'none') this.liftRampForTrick()
           this.rampCd = 1.2
         }
       }
@@ -641,6 +652,7 @@ export class Vehicle {
         this.rampAirborne = false
         this.rampVy = 0
         this.rampHoldForTrick = false
+        this.trickJumpPopped = false
         this.jumpLanded = true
       }
     }
@@ -652,11 +664,14 @@ export class Vehicle {
     this.fallSlide = Math.max(0, this.fallSlide - dt * 0.35)
     this.physics.speed = 0
     this.physics.latVel = 0
-    const hit = track.constrain(this.physics.x, this.physics.z, this.trackT)
-    this.physics.x = hit.x
-    this.physics.z = hit.z
-    this.trackT = hit.t
-    this.followSurface(track, hit.t, dt)
+    const remount = this.remountLeft <= 0
+    const parkT = remount ? track.lastPassedCheckpointT(this.deathT) : this.deathT
+    const s = track.sample(parkT)
+    this.physics.x = s.position.x
+    this.physics.z = s.position.z
+    this.physics.heading = Math.atan2(s.tangent.x, s.tangent.z)
+    this.trackT = parkT
+    this.followSurface(track, parkT, dt)
 
     // Vozidlo leží / se kutálí; jezdec „vedle“
     const rideH = this.isBoardKind() ? 0.35 : 0.15
@@ -836,7 +851,7 @@ export class Vehicle {
     if (!Number.isFinite(p.angularVel)) p.angularVel = 0
     if (!Number.isFinite(p.x)) p.x = 0
     if (!Number.isFinite(p.z)) p.z = 0
-    if (!Number.isFinite(this.airY) || this.airY > 40) this.airY = 0
+    if (!Number.isFinite(this.airY) || this.airY > 220) this.airY = 0
     if (!Number.isFinite(this.pitch)) this.pitch = 0
     if (!Number.isFinite(this.groundY)) this.groundY = 0
     if (!Number.isFinite(this.trickBody.yaw)) this.trickBody = { pitch: 0, roll: 0, yaw: 0 }
@@ -908,12 +923,23 @@ export class Vehicle {
     }
   }
 
+  /** Na rampě zvedne skok tak, aby zbývající čas triku vyšel před dopadem. */
+  private liftRampForTrick(): void {
+    if (!this.rampAirborne || this.trickJumpPopped) return
+    this.trickJumpPopped = true
+    const g = 28
+    const need = Math.max(1.4, this.trickDur - this.trickT + 0.6)
+    const vyNeed = (need * g) / 2
+    if (this.rampVy < vyNeed) this.rampVy = vyNeed
+  }
+
   private startFreestyleTrick(def: FreestyleTrickDef): void {
     this.trick = def.id
     this.trickDef = def
     this.trickT = 0
     this.trickDur = def.dur * this.fsPopScale
     this.lastTrickLabel = `${def.letter} · ${def.nameCs}`
+    this.liftRampForTrick()
     const boost = def.difficulty <= 2 ? 3.5 : 2.2
     this.physics.speed += boost * Math.sign(this.physics.speed || 1)
   }
@@ -1454,6 +1480,7 @@ export class Vehicle {
     const leanK = 1 - Math.exp(-leanRate * dt)
     this.lean += (targetLean - this.lean) * leanK
     this.mesh.rotation.z = -this.lean + this.trickBody.roll + this.bankRoll
+    this.syncExoticHover(dt)
     this.syncTrailerJoint(dt)
     this.spinWheels(dt)
     this.syncExhaustVisual(this.lastThrottle)
@@ -1463,6 +1490,20 @@ export class Vehicle {
    * Tahač: náprava zůstává ve světě na stopě, točnice ji táhne.
    * Točnice je stejný bod jako na modelu (z = 0.05), délka je k nápravám přívěsu.
    */
+  /** Bájné levitují nad asfaltem. Do tratě to nepřidává výšku ani let. */
+  private syncExoticHover(dt: number): void {
+    if (this.kind !== 'glider' && this.kind !== 'nimbus' && this.kind !== 'carpet') return
+    if (this.fallen) return
+    this.hoverPhase += dt
+    this.mesh.position.y += 0.58 + Math.sin(this.hoverPhase * 2.3) * 0.05
+    const bend = this.lean * 0.55 + Math.sin(this.hoverPhase * 3.1) * 0.06
+    this.mesh.traverse((obj) => {
+      if (!(obj instanceof THREE.Group) || !obj.userData.exoticCable) return
+      const side = Number(obj.userData.cableSide) || 1
+      obj.rotation.z = side * bend
+    })
+  }
+
   private syncTrailerJoint(_dt: number): void {
     if (this.kind !== 'truck') return
     const p = this.physics

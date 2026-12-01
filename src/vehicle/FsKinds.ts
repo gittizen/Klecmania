@@ -13,20 +13,30 @@ export function isFsBoardKind(kind: VehicleKind): boolean {
     kind === 'bike' ||
     kind === 'rocketSkate' ||
     kind === 'rocketSkates' ||
-    kind === 'rocketBike'
+    kind === 'rocketBike' ||
+    kind === 'glider' ||
+    kind === 'nimbus' ||
+    kind === 'carpet'
   )
 }
 
 export function isRocketFsKind(kind: VehicleKind): boolean {
-  return kind === 'rocketSkate' || kind === 'rocketSkates' || kind === 'rocketBike'
+  return (
+    kind === 'rocketSkate' ||
+    kind === 'rocketSkates' ||
+    kind === 'rocketBike' ||
+    kind === 'glider' ||
+    kind === 'nimbus' ||
+    kind === 'carpet'
+  )
 }
 
 /** Neraketový „sourozenec“ pro stats / triky. */
 export type FsBaseKind = 'skate' | 'skates' | 'bike'
 
 export function fsBaseKind(kind: VehicleKind): FsBaseKind {
-  if (kind === 'rocketSkate' || kind === 'skate') return 'skate'
-  if (kind === 'rocketBike' || kind === 'bike') return 'bike'
+  if (kind === 'rocketSkate' || kind === 'skate' || kind === 'carpet') return 'skate'
+  if (kind === 'rocketBike' || kind === 'bike' || kind === 'glider') return 'bike'
   return 'skates'
 }
 

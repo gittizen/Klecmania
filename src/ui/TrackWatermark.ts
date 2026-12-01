@@ -1,13 +1,11 @@
 import { t } from '../i18n/i18n'
-import { loadAtmosphereSettings } from '../render/AtmosphereSettings'
 import { TRACKS, type TrackDef } from '../track/TrackDefs'
 
 /** Náhodná trať jako watermark — vyloučí zadaná id (typicky 2 předchozí). */
 export function pickWatermarkTrack(excludeIds: string[] = []): TrackDef {
   const exclude = new Set(excludeIds)
-  const warcraft = loadAtmosphereSettings().tone === 'moss'
-  let pool = TRACKS.filter((t) => !exclude.has(t.id) && (warcraft || !t.warcraftOnly))
-  if (pool.length === 0) pool = TRACKS.filter((t) => !t.warcraftOnly)
+  let pool = TRACKS.filter((t) => !t.sandbox && !exclude.has(t.id))
+  if (pool.length === 0) pool = TRACKS.filter((t) => !t.sandbox)
   return pool[Math.floor(Math.random() * pool.length)]!
 }
 

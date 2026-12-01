@@ -58,7 +58,7 @@ import {
   loadLearnedModel,
   saveLearnSettings,
 } from '../ai/CommunityLearning'
-import { bindMuteToggle, muteToggleHtml, t } from '../i18n/i18n'
+import { bindMuteToggle, getLocale, muteToggleHtml, t } from '../i18n/i18n'
 import {
   crossfadeWatermark,
   pickWatermarkTrack,
@@ -67,7 +67,10 @@ import {
 } from './TrackWatermark'
 import { VehiclePreview } from './VehiclePreview'
 import {
+  RACE_VEHICLE_KINDS,
   TRACKS,
+  trackThemeId,
+  trackVisibleForTone,
   type TrackDef,
   type VehicleKind,
 } from '../track/TrackDefs'
@@ -97,9 +100,11 @@ import {
   lightFromIndex,
   lightIndex,
   menuArtForTone,
+  themeFamilyOf,
   type AtmosphereSettingsValues,
   type CalendarPack,
   type MenuTone,
+  type ThemeFamily,
   type WarcraftPack,
 } from '../render/AtmosphereSettings'
 import { brandLockupHtml } from './Brand'
@@ -167,8 +172,8 @@ import {
 import { fetchCloudRecords, type CloudRecordRow } from '../freestyle/CloudRecords'
 import { formatTime } from '../race/RaceManager'
 import { SCOOTER_INSULT_MAX, scooterInsult } from './scooterInsults'
-import { isScooterTrapKind } from '../vehicle/FsKinds'
-import { loadOrCreatePlayerName, savePlayerName } from './PlayerName'
+import { isFsBoardKind, isScooterTrapKind } from '../vehicle/FsKinds'
+import { loadOrCreatePlayerName, savedPlayerName, savePlayerName } from './PlayerName'
 
 import {
   COLOR_NONE,
@@ -322,7 +327,7 @@ export class Menu {
   private lobbyWaitStartedAt = 0
   private lobbyWaitTimer: number | null = null
   private tuning: PlayerTuningValues = { ...DEFAULT_PLAYER_TUNING }
-  private playerName = loadOrCreatePlayerName()
+  private playerName = savedPlayerName() ?? loadOrCreatePlayerName()
   private publicWsUrl = ''
   private joinCode = roomFromUrl() || ''
   private screen: Screen = roomFromUrl() ? 'online' : 'home'
@@ -367,10 +372,9 @@ export class Menu {
   /** Zpět z podstránek nastavení (chip z Domova → home, hub → settings). */
   private settingsSubBack: Screen = 'settings'
   /** Remap: skate / brusle / bike triky. */
-  private ctrlTrickKind: 'skate' | 'skates' | 'bike' = 'skate'
+  private ctrlTrickKind: VehicleKind = 'skate'
   /** Rozbalené podstyly kalendáře v atmosféře. */
-  private calendarPackOpen = false
-  private warcraftPackOpen = false
+  private themeFamilyOpen: ThemeFamily | null = null
   /** Koloběžka: pokusy o odchod (9+ = force skate). */
   private scooterLeaveAttempts = 0
   private scooterPopup: string | null = null
@@ -380,8 +384,9 @@ export class Menu {
   private scooterModalEsc = 0
   private raceModePick: RaceModeId = 'classic'
   /** Draft při vstupu do Trať / Peklostroj / Tuning — Esc/Zpět vrátí. */
-  private draftTracks: { trackId: string; reverse: boolean; laps: number } | null = null
+  private draftTracks: { trackId: string; reverse: boolean; laps: number; randomTrack: boolean } | null = null
   private draftVehicle: {
+    randomVehicle?: boolean
     vehicle: VehicleKind
     color: number
     neon: number
@@ -431,15 +436,14 @@ export class Menu {
     audio?: AudioSettingsValues
     atmosphere?: AtmosphereSettingsValues
     visual?: import('../render/VisualSettings').VisualSettingsValues
-    calendarPackOpen?: boolean
-    warcraftPackOpen?: boolean
+    themeFamilyOpen?: ThemeFamily | null
     difficulty?: DifficultyId
     race?: RaceSettingsValues
     learn?: ReturnType<typeof loadLearnSettings>
     bindings?: KeyBindingsMap
     tricks?: TrickBindingsMap
     controlFeel?: ControlFeelValues
-    ctrlTrickKind?: 'skate' | 'skates' | 'bike'
+    ctrlTrickKind?: VehicleKind
   } | null = null
   private uiAbort: AbortController | null = null
   visible = false
@@ -571,6 +575,9 @@ export class Menu {
     this.visible = true
     this.root.classList.add('menu-visible')
     this.screen = 'profileName'
+    const kept = savedPlayerName()
+    if (!kept) this.playerName = loadOrCreatePlayerName()
+    else this.playerName = kept
     applyUiAtmosphere(this.atmosphereApi?.get() ?? DEFAULT_ATMOSPHERE)
     this.render()
     this.startWatermarkRotation()
@@ -600,6 +607,8 @@ export class Menu {
     this.visible = true
     this.root.classList.add('menu-visible')
     this.screen = 'raceSetup'
+    this.rollRandomQuickTrack()
+    this.rollRandomVehicle()
     applyUiAtmosphere(this.atmosphereApi?.get() ?? DEFAULT_ATMOSPHERE)
     this.render()
     this.startWatermarkRotation()
@@ -1029,8 +1038,7 @@ export class Menu {
     if (kind === 'atmosphere') {
       draft.atmosphere = { ...(this.atmosphereApi?.get() ?? DEFAULT_ATMOSPHERE) }
       draft.visual = { ...(this.visualApi?.get() ?? DEFAULT_VISUAL) }
-      draft.calendarPackOpen = this.calendarPackOpen
-      draft.warcraftPackOpen = this.warcraftPackOpen
+      draft.themeFamilyOpen = this.themeFamilyOpen
     }
     if (kind === 'difficulty') {
       draft.difficulty = this.selectedDifficulty
@@ -1060,8 +1068,7 @@ export class Menu {
       applyUiAtmosphere(d.atmosphere)
     }
     if (d.visual) this.visualApi?.set(d.visual)
-    if (typeof d.calendarPackOpen === 'boolean') this.calendarPackOpen = d.calendarPackOpen
-    if (typeof d.warcraftPackOpen === 'boolean') this.warcraftPackOpen = d.warcraftPackOpen
+    if (d.themeFamilyOpen !== undefined) this.themeFamilyOpen = d.themeFamilyOpen
     if (d.difficulty) this.selectedDifficulty = d.difficulty
     if (d.race) this.raceApi?.set(d.race)
     if (d.learn) saveLearnSettings(d.learn)
@@ -1070,7 +1077,7 @@ export class Menu {
       saveTrickBindings(d.tricks ?? defaultTrickBindings())
     }
     if (d.controlFeel) this.controlFeelApi?.set(d.controlFeel)
-    if (d.ctrlTrickKind === 'skate' || d.ctrlTrickKind === 'skates' || d.ctrlTrickKind === 'bike') {
+    if (d.ctrlTrickKind && isFsBoardKind(d.ctrlTrickKind)) {
       this.ctrlTrickKind = d.ctrlTrickKind
     }
     this.settingsDraft = null
@@ -1515,7 +1522,7 @@ export class Menu {
     }
 
     if (this.screen === 'profileName') {
-      const suggested = loadOrCreatePlayerName()
+      const suggested = this.playerName || loadOrCreatePlayerName()
       this.root.innerHTML = `
         ${wm}
         ${this.muteBar()}
@@ -1559,7 +1566,7 @@ export class Menu {
             <p class="gta-tagline gta-tagline--slot" aria-hidden="true">&nbsp;</p>
           </header>
           <div class="gta-tiles gta-tiles-home3">
-            <button type="button" class="gta-tile gta-tile-hero" data-go="champHub" style="--tile:url('${champBriefArt().featured}')">
+            <button type="button" class="gta-tile gta-tile-hero" data-go="champHub" style="--tile:url('${champBriefArt('auto', atmHome.tone).featured}')">
               <strong class="gta-tile-label">${t('menu.champTile')}</strong>
             </button>
             <button type="button" class="gta-tile gta-tile-setup" data-go-setup style="--tile:url('${art.race}')">
@@ -1577,6 +1584,8 @@ export class Menu {
       `
       this.bindMuteBar()
       this.root.querySelector<HTMLButtonElement>('[data-go-setup]')?.addEventListener('click', () => {
+        this.rollRandomQuickTrack()
+        this.rollRandomVehicle()
         this.screen = 'raceSetup'
         this.render()
       })
@@ -1607,10 +1616,15 @@ export class Menu {
       const lapsSelectable = Boolean(trackDef && !trackDef.sandbox && trackDef.loop)
       const trackName = this.escape(this.trackLabel())
       const vehicleName = this.vehicleLabel(this.selectedVehicle)
-      // Počet kol jen ve Trati — ne duplicitní stepper tady (menu 2).
-      const jetSub = lapsSelectable
-        ? `${trackName} · ${vehicleName} · ${lapsNow} ${t('menu.onlineLaps').toLowerCase()}`
-        : `${trackName} · ${vehicleName}`
+      const dirBit =
+        race.randomTrack !== false
+          ? race.reverse
+            ? t('menu.jetDir.reverse')
+            : t('menu.jetDir.normal')
+          : ''
+      const bits = [trackName, dirBit, vehicleName].filter(Boolean)
+      if (lapsSelectable) bits.push(this.lapCountPhrase(lapsNow))
+      const jetSub = bits.join(' · ')
       this.root.innerHTML = `
         ${wm}
         ${this.muteBar()}
@@ -1625,12 +1639,16 @@ export class Menu {
               <span class="gta-tile-sub">${jetSub}</span>
             </button>
             <button type="button" class="gta-tile gta-tile-setup" data-go="tracks" style="--tile:url('${art.tracks}')">
-              <strong class="gta-tile-label">${t('menu.trackSelect')}</strong>
-              <span class="gta-tile-sub">${trackName}</span>
+              <span class="gta-tile-line">
+                <strong class="gta-tile-label">${t('menu.trackSelect')}</strong>
+                <span class="gta-tile-aside">${trackName}</span>
+              </span>
             </button>
             <button type="button" class="gta-tile gta-tile-setup" data-go="vehicles" style="--tile:url('${art.garage}')">
-              <strong class="gta-tile-label">${t('menu.vehicleSelect')}</strong>
-              <span class="gta-tile-sub">${vehicleName}</span>
+              <span class="gta-tile-line">
+                <strong class="gta-tile-label">${t('menu.vehicleSelect')}</strong>
+                <span class="gta-tile-aside gta-tile-mark" title="${this.escape(vehicleName)}">${this.vehicleMark(this.selectedVehicle)}</span>
+              </span>
             </button>
             <button type="button" class="gta-tile gta-tile-setup" data-setup-multi style="--tile:url('${art.multi}')">
               <strong class="gta-tile-label">${t('menu.raceMulti')}</strong>
@@ -1656,7 +1674,12 @@ export class Menu {
         const raceNow = this.raceApi?.get()
         if (raceNow) {
           this.raceApi?.set({
-            opponents: clampOpponentsToCategory(raceNow.opponents, this.selectedVehicle, false),
+            opponents: clampOpponentsToCategory(
+              raceNow.opponents,
+              this.selectedVehicle,
+              false,
+              raceNow.allOpponents,
+            ),
           })
         }
         this.startSolo()
@@ -1793,21 +1816,25 @@ export class Menu {
           </div>`
           }
         </div>`
-      const listHtml = onPhone
-        ? this.menuTracks().map((tr) => {
-            const open = tr.id === this.selectedTrackId
-            return `<div class="track-acc ${open ? 'open' : ''}">
-              ${this.trackCard(tr)}
-              ${open ? previewBlock(tr) : ''}
-            </div>`
-          }).join('')
-        : this.menuTracks().map((tr) => this.trackCard(tr)).join('')
+      const listHtml = this.groupedTracksHtml(onPhone, previewBlock)
       this.root.innerHTML = `
         ${wm}
         ${this.muteBar()}
         <div class="menu-shell menu-panel menu-panel-dock menu-tracks">
           <div class="menu-panel-body">
             <p class="tune-rules menu-scroll-hint">${t('menu.tracksScrollHint')}</p>
+            <div class="bind-row ${race.randomTrack !== false ? 'active' : ''}" data-random-track role="checkbox" aria-checked="${race.randomTrack !== false ? 'true' : 'false'}" tabindex="0">
+              <div class="bind-row-label">
+                <strong>${t('menu.randomTrack')}</strong>
+                <span class="bind-row-hint">${t('menu.randomTrackBlurb')}</span>
+              </div>
+              <span class="bind-row-keys">${race.randomTrack !== false ? t('menu.ctrlOn') : t('menu.ctrlOff')}</span>
+            </div>
+            ${
+              race.randomTrack !== false
+                ? `<p class="tune-rules">${this.escape(this.trackName(selected))} · ${race.reverse ? t('menu.raceDir.reverse') : t('menu.raceDir.normal')}</p>`
+                : ''
+            }
             <div class="tracks-layout ${onPhone ? 'tracks-layout-mobile' : ''}">
               <div class="tracks-list">${listHtml}</div>
               ${
@@ -1844,6 +1871,14 @@ export class Menu {
       this.bindMuteBar()
       this.bindBack('raceSetup')
       this.bindTracks()
+      this.root.querySelector('[data-random-track]')?.addEventListener('click', () => {
+        const scroll = this.savePanelScroll()
+        const on = !(this.raceApi?.get().randomTrack ?? true)
+        this.raceApi?.set({ randomTrack: on })
+        if (on) this.rollRandomQuickTrack()
+        this.render()
+        this.restorePanelScroll(scroll)
+      })
       const commitTracks = () => {
         const input = this.root.querySelector<HTMLInputElement>('[data-track-laps-input]')
         if (input) this.raceApi?.set({ laps: clampRaceLaps(input.value) })
@@ -1857,7 +1892,7 @@ export class Menu {
           const scroll = this.savePanelScroll()
           const lapsInput = this.root.querySelector<HTMLInputElement>('[data-track-laps-input]')
           if (lapsInput) this.raceApi?.set({ laps: clampRaceLaps(lapsInput.value) })
-          this.raceApi?.set({ reverse: btn.dataset.reverse === '1' })
+          this.raceApi?.set({ reverse: btn.dataset.reverse === '1', randomTrack: false })
           this.render()
           this.restorePanelScroll(scroll)
         })
@@ -1912,13 +1947,22 @@ export class Menu {
         this.screen = 'tuning'
         this.render()
       }
-      const branches: VehicleBranch[] = ['auto', 'moto', 'monster', 'freestyle']
+      const branches: VehicleBranch[] = ['auto', 'moto', 'monster', 'freestyle', 'exotic']
+      const raceNow = this.raceApi?.get() ?? { ...DEFAULT_RACE }
+      const raceRandomVeh = raceNow.randomVehicle !== false
       this.root.innerHTML = `
         ${wm}
         ${this.muteBar()}
         <div class="menu-shell menu-panel menu-panel-dock menu-vehicles">
           <div class="menu-panel-body">
             <p class="tune-rules menu-scroll-hint">${t('menu.vehiclesScrollHint')}</p>
+            <div class="bind-row ${raceRandomVeh ? 'active' : ''}" data-random-vehicle role="checkbox" aria-checked="${raceRandomVeh ? 'true' : 'false'}" tabindex="0">
+              <div class="bind-row-label">
+                <strong>${t('menu.randomVehicle')}</strong>
+                <span class="bind-row-hint">${t('menu.randomVehicleBlurb')}</span>
+              </div>
+              <span class="bind-row-keys">${raceRandomVeh ? t('menu.ctrlOn') : t('menu.ctrlOff')}</span>
+            </div>
             <div class="vehicle-branch-row">
               <div class="vehicle-branch-tabs">
                 ${branches
@@ -1945,24 +1989,12 @@ export class Menu {
                   <strong>${this.vehicleLabel(kind)}</strong>
                   <span>${t(`menu.branch.${vehicleBranch(kind)}`)}</span>
                 </div>
-                ${this.paintRowHtml('color', t('menu.colorPick'), this.selectedColor, PLAYER_COLOR_CHOICES, true, {
-                  stepMinus: true,
-                  stepPlus: true,
-                })}
-                <details class="vehicle-more" open>
-                  <summary>${t('menu.vehicleMore')}</summary>
-                  ${
-                    kind === 'scooter' || kind === 'rocketScooter'
-                      ? ''
-                      : `<p class="tune-rules">${t(`vehicle.${kind}.max`)}</p>
-                  ${this.vehicleCrashInfoHtml(kind)}
-                  <div class="veh-stats">${statsBarsHtml(kind, (key) => t(`menu.stat.${key}`), this.tuning)}</div>
-                  <p class="vehicle-lore">${t(`vehicle.${kind}.invented`)}</p>
-                  <p class="vehicle-lore">${t(`vehicle.${kind}.first`)}</p>
-                  <p class="tune-rules">${t('menu.vehicleControls')}</p>
-                  <p class="vehicle-lore vehicle-controls">${this.vehicleHelp(kind)}</p>`
-                  }
-                </details>
+                <p class="tune-rules">${
+                  kind === 'scooter' || kind === 'rocketScooter'
+                    ? t('menu.scooterTrap')
+                    : t(`vehicle.${kind}.max`)
+                }</p>
+                ${kind === 'scooter' || kind === 'rocketScooter' ? '' : this.vehicleCrashInfoHtml(kind)}
               </div>
             </div>
           </div>
@@ -1973,14 +2005,30 @@ export class Menu {
       this.bindBack('raceSetup')
       this.root.querySelector('[data-ok]')?.addEventListener('click', () => confirmVehicleOk())
       this.root.querySelector('[data-tuning]')?.addEventListener('click', () => openTuning())
+      this.root.querySelector('[data-random-vehicle]')?.addEventListener('click', () => {
+        const scroll = this.savePanelScroll()
+        const on = !(this.raceApi?.get().randomVehicle ?? true)
+        this.raceApi?.set({ randomVehicle: on })
+        if (on) this.rollRandomVehicle()
+        this.render()
+        this.restorePanelScroll(scroll)
+      })
       this.root.querySelectorAll<HTMLButtonElement>('[data-branch]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const b = (btn.dataset.branch || 'auto') as VehicleBranch
-          this.selectedBranch = b
           const pool = kindsInBranch(b)
-          if (!pool.includes(this.selectedVehicle)) {
+          const keep = pool.includes(this.selectedVehicle) && !isScooterTrapKind(this.selectedVehicle)
+          if (!keep) {
             this.selectedVehicle = pool.find((k) => !isScooterTrapKind(k)) ?? pool[0]!
             this.clearScooterTrap()
+          }
+          this.selectedBranch = vehicleBranch(this.selectedVehicle)
+          const race = this.raceApi?.get()
+          this.raceApi?.set({ randomVehicle: false })
+          if (race && !isScooterTrapKind(this.selectedVehicle)) {
+            this.raceApi?.set({
+              opponents: clampOpponentsToCategory(race.opponents, this.selectedVehicle, false, race.allOpponents),
+            })
           }
           this.render()
         })
@@ -1990,12 +2038,13 @@ export class Menu {
           const next = (btn.dataset.vehicle as VehicleKind) || 'street'
           this.selectedVehicle = next
           this.selectedBranch = vehicleBranch(next)
+          this.raceApi?.set({ randomVehicle: false })
           // Jen výběr — past až při potvrzení OK / Enter
           if (!isScooterTrapKind(next)) this.clearScooterTrap()
           const race = this.raceApi?.get()
           if (race && !isScooterTrapKind(next)) {
             this.raceApi?.set({
-              opponents: clampOpponentsToCategory(race.opponents, next, false),
+              opponents: clampOpponentsToCategory(race.opponents, next, false, race.allOpponents),
             })
           }
           this.render()
@@ -2026,6 +2075,20 @@ export class Menu {
       if (!this.draftTuning) this.beginTuningDraft()
       const kind = this.selectedVehicle
       const freestyle = vehicleBranch(kind) === 'freestyle'
+      const feelNow = this.controlFeelApi?.get() ?? { ...DEFAULT_CONTROL_FEEL }
+      const stanceHtml =
+        kind === 'skate' || kind === 'rocketSkate'
+          ? `<p class="tune-rules">${t('menu.ctrlSkateStance')}</p>
+            <div class="choice-grid cols-2">
+              ${SKATE_STANCES.map((s) => {
+                const active = s === feelNow.skateStance ? 'active' : ''
+                return `<div class="bind-row ${active}" data-feel-stance="${s}" role="button" tabindex="0">
+                  <strong>${t(`menu.ctrlSkate.${s}`)}</strong>
+                  <span class="bind-row-hint">${t(`menu.ctrlSkate.${s}.blurb`)}</span>
+                </div>`
+              }).join('')}
+            </div>`
+          : ''
       const confirmTuning = () => {
         this.commitTuningDraft()
         this.commitVehicleDraft()
@@ -2053,6 +2116,11 @@ export class Menu {
                   <span>${t(`vehicle.${kind}.max`)}</span>
                 </div>
                 <div class="veh-stats" id="tune-stats">${statsBarsHtml(kind, (key) => t(`menu.stat.${key}`), this.tuning)}</div>
+                ${stanceHtml}
+                ${this.paintRowHtml('color', t('menu.colorPick'), this.selectedColor, PLAYER_COLOR_CHOICES, true, {
+                  stepMinus: true,
+                  stepPlus: true,
+                })}
                 ${
                   isScooterTrapKind(kind)
                     ? `<p class="tune-rules scooter-warn">${t('menu.scooterTrap')}</p>`
@@ -2090,6 +2158,14 @@ export class Menu {
                       })
                     : ''
                 }
+                ${
+                  kind === 'scooter' || kind === 'rocketScooter'
+                    ? ''
+                    : `<p class="vehicle-lore">${t(`vehicle.${kind}.invented`)}</p>
+                <p class="vehicle-lore">${t(`vehicle.${kind}.first`)}</p>
+                <p class="tune-rules">${t('menu.vehicleControls')}</p>
+                <p class="vehicle-lore vehicle-controls">${this.vehicleHelp(kind)}</p>`
+                }
               </div>
             </div>
           </div>
@@ -2099,6 +2175,14 @@ export class Menu {
       this.bindMuteBar()
       this.bindBack('vehicles')
       this.bindTuning()
+      this.root.querySelectorAll<HTMLElement>('[data-feel-stance]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const stance = btn.dataset.feelStance as SkateStance
+          if (!SKATE_STANCES.includes(stance)) return
+          this.controlFeelApi?.set({ skateStance: stance })
+          this.render()
+        })
+      })
       this.root.querySelector('[data-ok]')?.addEventListener('click', () => confirmTuning())
       window.addEventListener(
         'keydown',
@@ -2356,31 +2440,23 @@ export class Menu {
                   <span>${t('menu.ctrlHudScale')} <strong class="tune-val" data-feel-hud-val>${hudPct}%</strong></span>
                   <input type="range" min="75" max="135" step="5" value="${hudPct}" data-feel-hud />
                 </label>
+                <div class="choice-grid">
                 ${feelToggle('data-feel-invert', feel.invertSteer, t('menu.ctrlInvertSteer'))}
                 ${feelToggle('data-feel-stability', feel.stabilityAssist, t('menu.ctrlStability'))}
                 ${feelToggle('data-feel-skip-cd', raceFeel.skipCountdown, t('menu.ctrlSkipCountdown'))}
                 ${feelToggle('data-feel-immortal', feel.immortality, t('menu.ctrlImmortal'), t('menu.ctrlImmortalBlurb'))}
+                </div>
                 <p class="tune-rules">${t('menu.ctrlCamFollow')}</p>
+                <div class="choice-grid cols-3">
                 ${camFollows
                   .map((c) => {
                     const active = c === feel.camFollow ? 'active' : ''
                     return `<div class="bind-row ${active}" data-feel-cam="${c}" role="button" tabindex="0">
                       <span class="bind-name">${t(`menu.ctrlCam.${c}`)}</span>
-                      <span class="bind-row-keys">${active ? '✓' : ''}</span>
                     </div>`
                   })
                   .join('')}
-                <p class="tune-rules">${t('menu.ctrlSkateStance')}</p>
-                ${SKATE_STANCES.map((s) => {
-                  const active = s === feel.skateStance ? 'active' : ''
-                  return `<div class="bind-row ${active}" data-feel-stance="${s}" role="button" tabindex="0">
-                    <div class="bind-row-label">
-                      <strong>${t(`menu.ctrlSkate.${s}`)}</strong>
-                      <span class="bind-row-hint">${t(`menu.ctrlSkate.${s}.blurb`)}</span>
-                    </div>
-                    <span class="bind-row-keys">${active ? '✓' : ''}</span>
-                  </div>`
-                }).join('')}
+                </div>
               </div>
               ${
                 onPhone
@@ -2392,6 +2468,7 @@ export class Menu {
                     raceVehicle
                       ? `<div class="bind-section">
                 <h3 class="bind-section-title">${t('menu.manualTitle')}</h3>
+                <div class="choice-grid cols-3">
                 ${(['auto', 'manual', 'clutch'] as const)
                   .map((mode) => {
                     const active = raceFeel.transmission === mode ? 'active' : ''
@@ -2399,10 +2476,10 @@ export class Menu {
                       mode === 'auto' ? 'off' : mode === 'manual' ? 'on' : 'clutch'
                     return `<div class="bind-row ${active}" data-tx="${mode}" role="button" tabindex="0">
                       <span class="bind-name">${t(`menu.manual.${key}`)}</span>
-                      <span class="bind-row-keys">${active ? '✓' : ''}</span>
                     </div>`
                   })
                   .join('')}
+                </div>
               </div>`
                       : ''
                   }
@@ -2411,16 +2488,17 @@ export class Menu {
               ${section(t('menu.ctrlSectionSystem'), system)}
               <div class="bind-section">
                 <h3 class="bind-section-title">${t('menu.ctrlSectionTricks')}</h3>
-                ${(['skate', 'skates', 'bike'] as const)
+                <div class="choice-grid">
+                ${(['skate', 'skates', 'bike', 'rocketSkate', 'rocketSkates', 'rocketBike', 'glider', 'nimbus', 'carpet'] as const)
                   .map((k) => {
                     const active = trickKind === k ? 'active' : ''
                     return `<div class="bind-row ${active}" data-trick-kind="${k}" role="button" tabindex="0">
                       <span class="bind-name">${t(`vehicle.${k}`)}</span>
-                      <span class="bind-row-keys">${active ? '✓' : ''}</span>
                     </div>`
                   })
                   .join('')}
-                ${trickRows}
+                </div>
+                <div class="trick-bind-list">${trickRows}</div>
               </div>`
               }
               <button type="button" class="btn-ghost" data-reset-binds>${t('menu.ctrlReset')}</button>
@@ -2491,17 +2569,16 @@ export class Menu {
       wireTrickKeys()
       this.root.querySelectorAll<HTMLButtonElement>('[data-trick-kind]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          const raw = btn.dataset.trickKind
-          const next: 'skate' | 'skates' | 'bike' =
-            raw === 'bike' ? 'bike' : raw === 'skates' ? 'skates' : 'skate'
-          if (next === this.ctrlTrickKind) return
-          this.ctrlTrickKind = next
+          const raw = btn.dataset.trickKind as VehicleKind | undefined
+          if (!raw || !isFsBoardKind(raw)) return
+          if (raw === this.ctrlTrickKind) return
+          this.ctrlTrickKind = raw
           this.root.querySelectorAll<HTMLButtonElement>('[data-trick-kind]').forEach((b) => {
-            b.classList.toggle('active', b.dataset.trickKind === next)
+            b.classList.toggle('active', b.dataset.trickKind === raw)
           })
           const list = this.root.querySelector('.trick-bind-list')
           if (list) {
-            const defs = freestyleList(next)
+            const defs = freestyleList(raw)
             list.innerHTML = TRICK_LETTERS.map((ch) => {
               const def = defs.find((tr) => tr.letter === ch)
               const name = def?.nameCs ?? ch
@@ -2527,7 +2604,9 @@ export class Menu {
     }
 
     if (this.screen === 'records') {
-      if (!TRACKS.some((tr) => tr.id === this.lbTrackId)) this.lbTrackId = TRACKS[0]!.id
+      if (!this.recordTracks().some((tr) => tr.id === this.lbTrackId)) {
+        this.lbTrackId = this.recordTracks()[0]?.id ?? TRACKS[0]!.id
+      }
       const filter = this.lbTrackId
       const board = this.recordsMode
       const scope = this.recordsScope
@@ -2572,11 +2651,12 @@ export class Menu {
               : formatTime(best.bestTimeMs)
           const vehCell = best ? this.escape(this.vehicleLabel(best.vehicle as VehicleKind)) : dash
           const whoCell = best ? this.escape(best.player) : dash
-          const lapRows = Array.from({ length: 9 }, (_, i) => {
-            const lap = i + 1
-            const at = rows.filter(
-              (e) => Math.max(1, Math.round(Number(e.laps) || 1)) === lap,
-            )
+          const stage = !tr.loop
+          const lapList = stage ? [0] : Array.from({ length: 9 }, (_, i) => i + 1)
+          const lapRows = lapList.map((lap) => {
+            const at = stage
+              ? rows
+              : rows.filter((e) => Math.max(1, Math.round(Number(e.laps) || 1)) === lap)
             const top =
               board === 'freestyle'
                 ? [...at].sort((a, b) => (b.bestFsScore || 0) - (a.bestFsScore || 0))[0]
@@ -2587,10 +2667,9 @@ export class Menu {
               ? dash
               : board === 'freestyle'
                 ? `FS ${top.bestFsScore || 0}`
-                : `${formatTime(Number(top.bestLapMs) || top.bestTimeMs)}${
-                    lap > 1 ? ` · ${formatTime(top.bestTimeMs)}` : ''
-                  }`
-            return `<tr><td>${lap}</td><td>${time}</td><td>${top ? this.escape(this.vehicleLabel(top.vehicle as VehicleKind)) : dash}</td><td>${top ? this.escape(top.player) : dash}</td></tr>`
+                : formatTime(Number(top.bestLapMs) || top.bestTimeMs)
+            const label = stage ? t('lb.stageOnce') : String(lap)
+            return `<tr><td>${label}</td><td>${time}</td><td>${top ? this.escape(this.vehicleLabel(top.vehicle as VehicleKind)) : dash}</td><td>${top ? this.escape(top.player) : dash}</td></tr>`
           }).join('')
           const open = tr.id === filter ? 'open' : ''
           return `<details class="lb-track-details" ${open}>
@@ -2656,8 +2735,8 @@ export class Menu {
       if (typeof race.randomOpponentsEachRace !== 'boolean') {
         race.randomOpponentsEachRace = true
       }
-      const pool = soloCategoryPool(this.selectedVehicle, false)
-      const opp = clampOpponentsToCategory(race.opponents, this.selectedVehicle, false)
+      const pool = soloCategoryPool(this.selectedVehicle, false, race.allOpponents)
+      const opp = clampOpponentsToCategory(race.opponents, this.selectedVehicle, false, race.allOpponents)
       if (
         opp[0] !== race.opponents[0] ||
         opp[1] !== race.opponents[1] ||
@@ -2694,6 +2773,13 @@ export class Menu {
                   <span class="bind-row-keys">${race.randomOpponentsEachRace ? t('menu.ctrlOn') : t('menu.ctrlOff')}</span>
                 </div>
                 <input type="checkbox" data-opp-random-each ${race.randomOpponentsEachRace ? 'checked' : ''} hidden />
+                <div class="bind-row ${race.allOpponents ? 'active' : ''}" data-opp-all-row role="button" tabindex="0">
+                  <div class="bind-row-label">
+                    <strong>${t('menu.opponentsAll')}</strong>
+                    <span class="bind-row-hint">${t('menu.opponentsAllBlurb')}</span>
+                  </div>
+                  <span class="bind-row-keys">${race.allOpponents ? t('menu.ctrlOn') : t('menu.ctrlOff')}</span>
+                </div>
                 <div class="opp-fixed ${race.randomOpponentsEachRace ? 'opp-fixed-dim' : ''}">
                 ${[0, 1, 2]
                   .map((slot) => {
@@ -2740,6 +2826,13 @@ export class Menu {
       this.root.querySelector('[data-opp-random-each-row]')?.addEventListener('click', () => {
         syncOppRandom(!race.randomOpponentsEachRace)
       })
+      this.root.querySelector('[data-opp-all-row]')?.addEventListener('click', () => {
+        this.audioApi?.playClick?.()
+        const on = !race.allOpponents
+        const next = clampOpponentsToCategory(race.opponents, this.selectedVehicle, false, on)
+        this.raceApi?.set({ allOpponents: on, opponents: next })
+        this.render()
+      })
       this.root.querySelector<HTMLInputElement>('[data-opp-random-each]')?.addEventListener(
         'change',
         (e) => syncOppRandom((e.target as HTMLInputElement).checked),
@@ -2771,7 +2864,7 @@ export class Menu {
         if (el?.disabled) return
         this.audioApi?.playClick?.()
         this.raceApi?.set({
-          opponents: randomOpponents(this.selectedVehicle, false),
+          opponents: randomOpponents(this.selectedVehicle, false, race.allOpponents),
           randomOpponentsEachRace: false,
         })
         this.render()
@@ -2822,67 +2915,65 @@ export class Menu {
     if (this.screen === 'atmosphere') {
       const atm = this.atmosphereApi?.get() ?? { ...DEFAULT_ATMOSPHERE }
       const vis = this.visualApi?.get() ?? { ...DEFAULT_VISUAL }
-      const tones: MenuTone[] = [
-        'klecany',
-        'cesko',
-        'neon',
-        'ember',
-        'ice',
-        'asphalt',
-        'moss',
-        'calendar',
+      const families: { id: ThemeFamily; fallback: MenuTone }[] = [
+        { id: 'world', fallback: 'cesko' },
+        { id: 'fantasy', fallback: 'moss' },
+        { id: 'classic', fallback: 'calendar' },
+        { id: 'archive', fallback: 'v032' },
       ]
-      const packOpen = this.calendarPackOpen && atm.tone === 'calendar'
-      const warOpen = this.warcraftPackOpen && atm.tone === 'moss'
+      const activeFamily = themeFamilyOf(atm.tone)
       const lightIdx = lightIndex(atm.light)
       const fogIdx = fogIndex(atm.fog)
       const decorIdx = decorIndex(atm.decor)
-      const toneCards = tones
-        .map((tone) => {
-          const active = tone === atm.tone ? 'active' : ''
-          const art = menuArtForTone(tone, atm.calendarPack, atm.warcraftPack)
-          if (tone === 'calendar') {
-            return `<div class="tone-calendar-cell">
-            <button type="button" class="track-card track-card-photo ${active}" data-tone="calendar" style="--card-photo:url('${art.bg}')">
-              <strong>${t('menu.atmTone.calendar')}</strong>
-              <span>${t(`menu.atmCalendar.${atm.calendarPack}.blurb`)}</span>
+      const toneCards = families
+        .map(({ id, fallback }) => {
+          const active = activeFamily === id
+          const shown = active ? atm.tone : fallback
+          const art = menuArtForTone(shown, atm.calendarPack, atm.warcraftPack)
+          const gear =
+            id === 'archive'
+              ? ''
+              : `<button type="button" class="tone-gear ${this.themeFamilyOpen === id ? 'active' : ''}" data-family-gear="${id}" title="${t('menu.atmFamily.pick')}" aria-expanded="${this.themeFamilyOpen === id ? 'true' : 'false'}">⚙</button>`
+          const sub = active
+            ? id === 'classic'
+              ? t(`menu.atmCalendar.${atm.calendarPack}`)
+              : id === 'archive'
+                ? t('menu.atmFamily.archive.blurb')
+                : t(`menu.atmTone.${atm.tone}`)
+            : t(`menu.atmFamily.${id}.blurb`)
+          return `<div class="tone-calendar-cell">
+            <button type="button" class="track-card track-card-photo ${active ? 'active' : ''}" data-family="${id}" style="--card-photo:url('${art.bg}')">
+              <strong>${t(`menu.atmFamily.${id}`)}</strong>
+              <span>${sub}</span>
             </button>
-            <button type="button" class="tone-gear ${packOpen ? 'active' : ''}" data-calendar-gear title="${t('menu.atmCalendarPacks')}" aria-expanded="${packOpen ? 'true' : 'false'}">⚙</button>
+            ${gear}
           </div>`
-          }
-          if (tone === 'moss') {
-            return `<div class="tone-calendar-cell">
-            <button type="button" class="track-card track-card-photo ${active}" data-tone="moss" data-warcraft-pack="${atm.warcraftPack}" style="--card-photo:url('${art.bg}')">
-              <strong>${t('menu.atmTone.moss')}</strong>
-              <span>${t(`menu.atmWarcraft.${atm.warcraftPack}.blurb`)}</span>
-            </button>
-            <button type="button" class="tone-gear ${warOpen ? 'active' : ''}" data-warcraft-gear title="${t('menu.atmWarcraftPacks')}" aria-expanded="${warOpen ? 'true' : 'false'}">⚙</button>
-          </div>`
-          }
-          return `<button type="button" class="track-card track-card-photo ${active}" data-tone="${tone}" style="--card-photo:url('${art.bg}')">
-              <strong>${t(`menu.atmTone.${tone}`)}</strong>
-              <span>${t(`menu.atmTone.${tone}.blurb`)}</span>
-            </button>`
         })
         .join('')
-      const calendarPacksHtml = packOpen
-        ? `<div class="calendar-pack-panel" role="group" aria-label="${t('menu.atmCalendarPacks')}">
-            <p class="tune-rules calendar-pack-hint">${t('menu.atmCalendarPacksBlurb')}</p>
-            <div class="calendar-pack-grid">
-              ${CALENDAR_PACKS.map((pack) => {
-                const pActive = pack === atm.calendarPack ? 'active' : ''
-                const pArt = menuArtForTone('calendar', pack)
-                return `<button type="button" class="track-card track-card-photo calendar-pack-card ${pActive}" data-calendar-pack="${pack}" style="--card-photo:url('${pArt.bg}')">
-                  <strong>${t(`menu.atmCalendar.${pack}`)}</strong>
-                  <span>${t(`menu.atmCalendar.${pack}.blurb`)}</span>
-                </button>`
-              }).join('')}
-            </div>
+      const worldOpen = this.themeFamilyOpen === 'world'
+      const fantasyOpen = this.themeFamilyOpen === 'fantasy'
+      const classicOpen = this.themeFamilyOpen === 'classic'
+      const subCard = (tone: MenuTone) => {
+        const active = atm.tone === tone ? 'active' : ''
+        const art = menuArtForTone(tone, atm.calendarPack, atm.warcraftPack)
+        return `<button type="button" class="track-card track-card-photo calendar-pack-card ${active}" data-tone="${tone}" style="--card-photo:url('${art.bg}')">
+          <strong>${t(`menu.atmTone.${tone}`)}</strong>
+          <span>${t(`menu.atmTone.${tone}.blurb`)}</span>
+        </button>`
+      }
+      const worldHtml = worldOpen
+        ? `<div class="calendar-pack-panel" role="group" aria-label="${t('menu.atmFamily.world')}">
+            <p class="tune-rules calendar-pack-hint">${t('menu.atmFamily.world.hint')}</p>
+            <div class="calendar-pack-grid">${(['cesko', 'klecany', 'neon'] as MenuTone[]).map(subCard).join('')}</div>
           </div>`
         : ''
-      const warcraftPacksHtml = warOpen
-        ? `<div class="calendar-pack-panel" role="group" aria-label="${t('menu.atmWarcraftPacks')}">
-            <p class="tune-rules calendar-pack-hint">${t('menu.atmWarcraftPacksBlurb')}</p>
+      const fantasyHtml = fantasyOpen
+        ? `<div class="calendar-pack-panel" role="group" aria-label="${t('menu.atmFamily.fantasy')}">
+            <p class="tune-rules calendar-pack-hint">${t('menu.atmFamily.fantasy.hint')}</p>
+            <div class="calendar-pack-grid">${(['moss', 'asphalt', 'ice', 'ember'] as MenuTone[]).map(subCard).join('')}</div>
+            ${
+              atm.tone === 'moss'
+                ? `<p class="tune-rules calendar-pack-hint">${t('menu.atmWarcraftPacksBlurb')}</p>
             <div class="calendar-pack-grid">
               ${WARCRAFT_PACKS.map((pack) => {
                 const pActive = pack === atm.warcraftPack ? 'active' : ''
@@ -2890,6 +2981,23 @@ export class Menu {
                 return `<button type="button" class="track-card track-card-photo calendar-pack-card ${pActive}" data-warcraft-pack="${pack}" style="--card-photo:url('${pArt.bg}')">
                   <strong>${t(`menu.atmWarcraft.${pack}`)}</strong>
                   <span>${t(`menu.atmWarcraft.${pack}.blurb`)}</span>
+                </button>`
+              }).join('')}
+            </div>`
+                : ''
+            }
+          </div>`
+        : ''
+      const classicHtml = classicOpen
+        ? `<div class="calendar-pack-panel" role="group" aria-label="${t('menu.atmFamily.classic')}">
+            <p class="tune-rules calendar-pack-hint">${t('menu.atmFamily.classic.hint')}</p>
+            <div class="calendar-pack-grid">
+              ${CALENDAR_PACKS.map((pack) => {
+                const pActive = atm.tone === 'calendar' && pack === atm.calendarPack ? 'active' : ''
+                const pArt = menuArtForTone('calendar', pack, atm.warcraftPack)
+                return `<button type="button" class="track-card track-card-photo calendar-pack-card ${pActive}" data-calendar-pack="${pack}" style="--card-photo:url('${pArt.bg}')">
+                  <strong>${t(`menu.atmCalendar.${pack}`)}</strong>
+                  <span>${t(`menu.atmCalendar.${pack}.blurb`)}</span>
                 </button>`
               }).join('')}
             </div>
@@ -2904,8 +3012,9 @@ export class Menu {
               <div class="bind-section">
                 <h3 class="bind-section-title">${t('menu.atmTone')}</h3>
                 <div class="track-grid">${toneCards}</div>
-                ${warcraftPacksHtml}
-                ${calendarPacksHtml}
+                ${worldHtml}
+                ${fantasyHtml}
+                ${classicHtml}
               </div>
               <div class="bind-section">
                 <h3 class="bind-section-title">${t('menu.visualQuality')}</h3>
@@ -3955,6 +4064,39 @@ export class Menu {
         this.pitCartBuys.length > 0
           ? `${this.pitCartBuys.length}`
           : t('champ.shopOwned')
+      const pitPaints = `
+        ${this.paintRowHtml('color', t('menu.colorPick'), this.selectedColor, PLAYER_COLOR_CHOICES, true, { stepMinus: true, stepPlus: true })}
+        ${
+          vehicleBranch(previewKind) === 'freestyle'
+            ? ''
+            : this.paintRowHtml('neon', t('menu.neonPick'), this.selectedNeon, NEON_COLOR_CHOICES, true, { stepMinus: true, stepPlus: true })
+        }
+        ${this.paintRowHtml('wheel', t('menu.wheelPick'), this.selectedWheel, NEON_COLOR_CHOICES, true, { stepMinus: true, stepPlus: true })}
+        ${
+          vehicleHasRider(previewKind)
+            ? this.paintRowHtml('rider', t('menu.riderPick'), this.selectedRider, PLAYER_COLOR_CHOICES, true, { stepMinus: true, stepPlus: true })
+            : ''
+        }
+        ${
+          vehicleHasHelm(previewKind)
+            ? this.paintRowHtml('helm', t('menu.helmPick'), this.selectedHelm, NEON_COLOR_CHOICES, true, { stepMinus: true, stepPlus: true })
+            : ''
+        }
+        ${
+          previewKind === 'skate' || previewKind === 'rocketSkate'
+            ? `<p class="tune-rules">${t('menu.ctrlSkateStance')}</p>
+              <div class="choice-grid cols-2">
+                ${SKATE_STANCES.map((s) => {
+                  const feel = this.controlFeelApi?.get()
+                  const active = s === feel?.skateStance ? 'active' : ''
+                  return `<div class="bind-row ${active}" data-feel-stance="${s}" role="button" tabindex="0">
+                    <strong>${t(`menu.ctrlSkate.${s}`)}</strong>
+                    <span class="bind-row-hint">${t(`menu.ctrlSkate.${s}.blurb`)}</span>
+                  </div>`
+                }).join('')}
+              </div>`
+            : ''
+        }`
       const pitAcc = [
         this.menuAccordionBlock({
           id: 'shop',
@@ -3978,7 +4120,7 @@ export class Menu {
           title: t('menu.tuning'),
           meta: `${Object.values(draftTune).reduce((a, b) => a + b, 0)} / ${this.tuneKeysForSelected(career.branch).length * CHAMP_TUNING_MAX}`,
           active: this.pitAccordionOpen === 'tune',
-          body: `<div class="tune-stack">${sliders}</div>`,
+          body: `<div class="tune-stack">${sliders}</div>${pitPaints}`,
         }),
       ].join('')
       this.root.innerHTML = `
@@ -3998,58 +4140,7 @@ export class Menu {
                   <strong>${this.vehicleLabel(previewKind)}</strong>
                   <span>${previewOwned ? t('champ.shopOwned') : t('champ.shopPreview')}</span>
                 </div>
-                ${this.paintRowHtml(
-                  'color',
-                  t('menu.colorPick'),
-                  this.selectedColor,
-                  PLAYER_COLOR_CHOICES,
-                  true,
-                  { stepMinus: true, stepPlus: true },
-                )}
-                ${
-                  vehicleBranch(previewKind) === 'freestyle'
-                    ? ''
-                    : this.paintRowHtml(
-                        'neon',
-                        t('menu.neonPick'),
-                        this.selectedNeon,
-                        NEON_COLOR_CHOICES,
-                        true,
-                        { stepMinus: true, stepPlus: true },
-                      )
-                }
-                ${this.paintRowHtml(
-                  'wheel',
-                  t('menu.wheelPick'),
-                  this.selectedWheel,
-                  NEON_COLOR_CHOICES,
-                  true,
-                  { stepMinus: true, stepPlus: true },
-                )}
-                ${
-                  vehicleHasRider(previewKind)
-                    ? this.paintRowHtml(
-                        'rider',
-                        t('menu.riderPick'),
-                        this.selectedRider,
-                        PLAYER_COLOR_CHOICES,
-                        true,
-                        { stepMinus: true, stepPlus: true },
-                      )
-                    : ''
-                }
-                ${
-                  vehicleHasHelm(previewKind)
-                    ? this.paintRowHtml(
-                        'helm',
-                        t('menu.helmPick'),
-                        this.selectedHelm,
-                        NEON_COLOR_CHOICES,
-                        true,
-                        { stepMinus: true, stepPlus: true },
-                      )
-                    : ''
-                }
+                <p class="tune-rules">${t(`vehicle.${previewKind}.max`)}</p>
               </div>
               <div class="champ-pit-body menu-panel-body">
                 <div class="menu-accordion menu-accordion-stack">${pitAcc}</div>
@@ -4095,6 +4186,15 @@ export class Menu {
         // Barvy aktivního vozu → košík bez full re-render (žádný skok obrazovky).
         this.pitCartLook = this.lookFromSelected(this.champCareer.vehicle)
         this.refreshPitCartDom()
+      })
+      this.root.querySelectorAll<HTMLElement>('[data-feel-stance]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const stance = btn.dataset.feelStance as SkateStance
+          if (!SKATE_STANCES.includes(stance)) return
+          this.controlFeelApi?.set({ skateStance: stance })
+          this.pitAccordionOpen = 'tune'
+          this.render()
+        })
       })
       this.root.querySelectorAll<HTMLButtonElement>('[data-champ-cart-buy]').forEach((btn) => {
         btn.addEventListener('click', (e) => {
@@ -4204,7 +4304,7 @@ export class Menu {
       const nextCareer =
         nextSeason != null ? getCareer(career.branch, career.league, nextSeason) : null
       const conquered = Boolean(info.conquered)
-      const cup = champBriefArt()
+      const cup = champBriefArt('auto', this.atmosphereApi?.get().tone ?? DEFAULT_ATMOSPHERE.tone)
       const celebrate = !consolation && (conquered || tier <= 2)
       const sprayN = celebrate ? (conquered || tier === 1 ? 28 : tier === 2 ? 16 : 0) : 0
       const spray = sprayN
@@ -4361,9 +4461,12 @@ export class Menu {
               .map((r) => {
                 const track = TRACKS.find((tr) => tr.id === r.trackId)
                 const trackName = track ? this.trackName(track) : r.trackId
+                const lapsBit = track?.loop
+                  ? ` · ${r.laps} ${t('menu.onlineLaps').toLowerCase()}`
+                  : ''
                 return `<button type="button" class="track-card online-room-card" data-join-code="${this.escape(r.code)}">
                   <strong>${this.escape(r.hostName)} · ${this.escape(r.code)}</strong>
-                  <span>${this.escape(trackName)} · ${r.laps} ${t('menu.onlineLaps').toLowerCase()} · ${r.players}/${r.maxPlayers}</span>
+                  <span>${this.escape(trackName)}${lapsBit} · ${r.players}/${r.maxPlayers}</span>
                 </button>`
               })
               .join('')}</div>`
@@ -4398,22 +4501,14 @@ export class Menu {
             <section class="menu-section">
               <h2>${t('menu.onlineCreate')}</h2>
               <p class="tune-rules">${t('menu.track')}</p>
-              <div class="dir-grid online-track-pick">
-                ${TRACKS.filter((tr) => !tr.sandbox)
-                  .slice(0, 8)
-                  .map((tr) => {
-                    const active = tr.id === this.selectedTrackId ? 'active' : ''
-                    return `<button type="button" class="track-card ${active}" data-host-track="${tr.id}">
-                      <strong>${this.escape(this.trackName(tr))}</strong>
-                    </button>`
-                  })
-                  .join('')}
-              </div>
+              ${this.onlinePickHtml(this.selectedTrackId, 'data-host-track')}
+              <div data-host-laps-wrap ${this.trackAllowsLaps(this.selectedTrackId) ? '' : 'hidden'}>
               <p class="tune-rules" style="margin-top:10px">${t('menu.onlineLaps')}</p>
               <div class="lap-stepper" role="group" aria-label="${t('menu.onlineLaps')}">
                 <button type="button" class="btn-ghost lap-step" data-host-laps-delta="-1" aria-label="-">−</button>
                 <input type="number" class="lap-step-input" min="${RACE_LAP_MIN}" max="${RACE_LAP_MAX}" step="1" value="${this.hostLaps}" data-host-laps-input inputmode="numeric" />
                 <button type="button" class="btn-ghost lap-step" data-host-laps-delta="1" aria-label="+">+</button>
+              </div>
               </div>
               <button type="button" class="menu-start" id="btn-host" style="margin-top:12px">${t('menu.onlineCreate')}</button>
             </section>
@@ -4438,10 +4533,12 @@ export class Menu {
           const next = btn.dataset.hostTrack || this.selectedTrackId
           if (next === this.selectedTrackId) return
           this.selectedTrackId = next
-          // Jen přepnout active třídu — bez full re-render (scroll by skákal).
+          if (!this.trackAllowsLaps(next)) this.hostLaps = 1
           this.root.querySelectorAll<HTMLButtonElement>('[data-host-track]').forEach((b) => {
             b.classList.toggle('active', b.dataset.hostTrack === this.selectedTrackId)
           })
+          const lapsWrap = this.root.querySelector<HTMLElement>('[data-host-laps-wrap]')
+          if (lapsWrap) lapsWrap.hidden = !this.trackAllowsLaps(next)
         })
       })
       this.bindLapStepper({
@@ -4650,7 +4747,7 @@ export class Menu {
       difficulty: this.selectedDifficulty,
       roomCode: mode === 'join' ? this.joinCode : undefined,
       publicWsUrl: this.publicWsUrl || undefined,
-      laps: this.hostLaps,
+      laps: this.trackAllowsLaps(this.selectedTrackId) ? this.hostLaps : 1,
     })
   }
 
@@ -4703,6 +4800,7 @@ export class Menu {
       trackId: this.selectedTrackId,
       reverse: !!race.reverse,
       laps: clampRaceLaps(race.laps),
+      randomTrack: race.randomTrack !== false,
     }
   }
 
@@ -4712,6 +4810,7 @@ export class Menu {
     this.raceApi?.set({
       reverse: this.draftTracks.reverse,
       laps: clampRaceLaps(this.draftTracks.laps),
+      randomTrack: this.draftTracks.randomTrack,
     })
     this.draftTracks = null
   }
@@ -4725,6 +4824,7 @@ export class Menu {
 
   private beginVehicleDraft(): void {
     this.draftVehicle = {
+      randomVehicle: (this.raceApi?.get().randomVehicle ?? true) !== false,
       vehicle: this.selectedVehicle,
       color: this.selectedColor,
       neon: this.selectedNeon,
@@ -4745,10 +4845,11 @@ export class Menu {
     this.selectedRider = d.rider
     this.selectedHelm = d.helm
     this.selectedBranch = d.branch
+    if (typeof d.randomVehicle === 'boolean') this.raceApi?.set({ randomVehicle: d.randomVehicle })
     const race = this.raceApi?.get()
     if (race && !isScooterTrapKind(d.vehicle)) {
       this.raceApi?.set({
-        opponents: clampOpponentsToCategory(race.opponents, d.vehicle, false),
+        opponents: clampOpponentsToCategory(race.opponents, d.vehicle, false, race.allOpponents),
       })
     }
     this.draftVehicle = null
@@ -4795,7 +4896,7 @@ export class Menu {
     const race = this.raceApi?.get()
     if (race) {
       this.raceApi?.set({
-        opponents: clampOpponentsToCategory(race.opponents, this.selectedVehicle, false),
+        opponents: clampOpponentsToCategory(race.opponents, this.selectedVehicle, false, race.allOpponents),
       })
     }
     this.startSolo()
@@ -5140,7 +5241,7 @@ export class Menu {
       ${this.muteBar()}
       <div class="menu-shell menu-panel menu-panel-dock">
         <div class="menu-panel-body">
-          <p class="menu-sub">${t('menu.room')} ${room.code} · ${room.players.length}/${room.maxPlayers || 4} ${t('menu.playersOf')} · ${this.escape(trackLabel)} · ${room.laps} ${t('menu.onlineLaps').toLowerCase()}</p>
+          <p class="menu-sub">${t('menu.room')} ${room.code} · ${room.players.length}/${room.maxPlayers || 4} ${t('menu.playersOf')} · ${this.escape(trackLabel)}${this.trackAllowsLaps(room.trackId) ? ` · ${room.laps} ${t('menu.onlineLaps').toLowerCase()}` : ''}</p>
           <p class="tune-rules">${t('menu.lobbyWait')}: ${waitMin}:${waitSec}</p>
           <section class="menu-section">
             <h2>${t('menu.players')}</h2>
@@ -5153,24 +5254,18 @@ export class Menu {
                 <input type="checkbox" id="lobby-fill-ai" ${this.lobbyFillAi ? 'checked' : ''} />
                 <span><strong>${t('menu.lobbyFillAi')}</strong></span>
               </label>
-              <h2>${t('menu.onlineLaps')}</h2>
+              <p class="tune-rules" style="margin-top:10px">${t('menu.track')}</p>
+              ${this.onlinePickHtml(room.trackId, 'data-lobby-track')}
+              ${
+                this.trackAllowsLaps(room.trackId)
+                  ? `<h2>${t('menu.onlineLaps')}</h2>
               <div class="lap-stepper" role="group" aria-label="${t('menu.onlineLaps')}">
                 <button type="button" class="btn-ghost lap-step" data-lobby-laps-delta="-1" aria-label="-">−</button>
                 <input type="number" class="lap-step-input" min="${RACE_LAP_MIN}" max="${RACE_LAP_MAX}" step="1" value="${room.laps}" data-lobby-laps-input inputmode="numeric" />
                 <button type="button" class="btn-ghost lap-step" data-lobby-laps-delta="1" aria-label="+">+</button>
-              </div>
-              <p class="tune-rules" style="margin-top:10px">${t('menu.track')}</p>
-              <div class="dir-grid online-track-pick">
-                ${TRACKS.filter((tr) => !tr.sandbox)
-                  .slice(0, 8)
-                  .map((tr) => {
-                    const active = tr.id === room.trackId ? 'active' : ''
-                    return `<button type="button" class="track-card ${active}" data-lobby-track="${tr.id}">
-                      <strong>${this.escape(this.trackName(tr))}</strong>
-                    </button>`
-                  })
-                  .join('')}
-              </div>
+              </div>`
+                  : ''
+              }
               <section class="menu-section" style="margin-top:12px">
                 <h2>${t('menu.friendLink')}</h2>
                 <input class="text-input" id="lobby-link" readonly value="${this.escape(this.lobbyLink)}" />
@@ -5228,10 +5323,10 @@ export class Menu {
       btn.addEventListener('click', () => {
         const id = btn.dataset.lobbyTrack
         if (!id || id === this.lobby?.trackId) return
-        // Okamžitě vizuálně — scroll zůstane; síťová odpověď dorovná přes setLobby.
         this.root.querySelectorAll<HTMLButtonElement>('[data-lobby-track]').forEach((b) => {
           b.classList.toggle('active', b.dataset.lobbyTrack === id)
         })
+        if (!this.trackAllowsLaps(id)) this.onLobbyLaps?.(1)
         this.onLobbyTrack?.(id)
       })
     })
@@ -5285,6 +5380,7 @@ export class Menu {
         const lapsInput = this.root.querySelector<HTMLInputElement>('[data-track-laps-input]')
         if (lapsInput) this.raceApi?.set({ laps: clampRaceLaps(lapsInput.value) })
         this.selectedTrackId = next
+        this.raceApi?.set({ randomTrack: false })
         this.render()
         this.restorePanelScroll(scroll)
       })
@@ -5370,19 +5466,143 @@ export class Menu {
       <p class="tune-help track-est-pace-hint">${t('menu.estTimePaceHint')}</p>`
   }
 
+  /** Online: všechny tratě kromě Plácku, včetně nových témat. */
+  private onlinePickHtml(activeId: string, attr: string): string {
+    const list = TRACKS.filter((tr) => !tr.sandbox)
+    const card = (tr: TrackDef) => {
+      const active = tr.id === activeId ? 'active' : ''
+      return `<button type="button" class="track-card ${active}" ${attr}="${tr.id}"><strong>${this.escape(this.trackName(tr))}</strong></button>`
+    }
+    const block = (label: string, tracks: TrackDef[]) =>
+      tracks.length === 0
+        ? ''
+        : `<p class="tune-rules track-subgroup">${label}</p>${tracks.map(card).join('')}`
+    const stages = list.filter((t) => !t.loop && !t.warcraftOnly && !t.themeTone)
+    const circuits = list.filter((t) => t.loop && !t.warcraftOnly && !t.themeTone)
+    const order: MenuTone[] = ['cesko', 'klecany', 'neon', 'moss', 'asphalt', 'ice', 'ember']
+    const themes = order
+      .map((id) => block(t(`menu.atmTone.${id}`), list.filter((tr) => trackThemeId(tr) === id)))
+      .join('')
+    return `<div class="dir-grid online-track-pick">
+      ${block(t('menu.trackGroup.stage'), stages)}
+      ${block(t('menu.trackGroup.circuit'), circuits)}
+      ${themes ? `<p class="tune-rules track-group-label">${t('menu.trackGroup.theme')}</p>${themes}` : ''}
+    </div>`
+  }
+
+  private trackAllowsLaps(trackId: string): boolean {
+    const tr = TRACKS.find((track) => track.id === trackId)
+    return Boolean(tr?.loop && !tr.sandbox)
+  }
+
+  private groupedTracksHtml(
+    onPhone: boolean,
+    previewBlock: (tr: TrackDef) => string,
+  ): string {
+    const list = this.menuTracks()
+    const groups: { id: 'stage' | 'circuit' | 'theme'; tracks: TrackDef[] }[] = [
+      { id: 'stage', tracks: list.filter((t) => !t.loop && !t.sandbox && !t.warcraftOnly && !t.themeTone) },
+      { id: 'circuit', tracks: list.filter((t) => t.loop && !t.sandbox && !t.warcraftOnly && !t.themeTone) },
+      { id: 'theme', tracks: list.filter((t) => Boolean(t.warcraftOnly || t.themeTone)) },
+    ]
+    return groups
+      .filter((g) => g.tracks.length > 0)
+      .map((g) => {
+        if (g.id === 'theme') return this.themeGroupHtml(g.tracks, onPhone, previewBlock)
+        const cards = onPhone
+          ? g.tracks
+              .map((tr) => {
+                const open = tr.id === this.selectedTrackId
+                return `<div class="track-acc ${open ? 'open' : ''}">${this.trackCard(tr)}${open ? previewBlock(tr) : ''}</div>`
+              })
+              .join('')
+          : g.tracks.map((tr) => this.trackCard(tr)).join('')
+        return `<p class="tune-rules track-group-label">${t(`menu.trackGroup.${g.id}`)}</p>${cards}`
+      })
+      .join('')
+  }
+
+  /** Pod tématem je vidět, čí je která trať: Klecany, Warcraft, Harry Potter… */
+  private themeGroupHtml(
+    tracks: TrackDef[],
+    onPhone: boolean,
+    previewBlock: (tr: TrackDef) => string,
+  ): string {
+    const order: MenuTone[] = ['cesko', 'klecany', 'neon', 'moss', 'asphalt', 'ice', 'ember']
+    const blocks = order
+      .map((id) => {
+        const group = tracks.filter((tr) => trackThemeId(tr) === id)
+        if (group.length === 0) return ''
+        const cards = onPhone
+          ? group
+              .map((tr) => {
+                const open = tr.id === this.selectedTrackId
+                return `<div class="track-acc ${open ? 'open' : ''}">${this.trackCard(tr)}${open ? previewBlock(tr) : ''}</div>`
+              })
+              .join('')
+          : group.map((tr) => this.trackCard(tr)).join('')
+        return `<p class="tune-rules track-subgroup">${t(`menu.atmTone.${id}`)}</p>${cards}`
+      })
+      .join('')
+    return `<p class="tune-rules track-group-label">${t('menu.trackGroup.theme')}</p>${blocks}`
+  }
+
   private menuTracks(): TrackDef[] {
     const tone = this.atmosphereApi?.get().tone
-    return tone === 'moss' ? TRACKS : TRACKS.filter((t) => !t.warcraftOnly)
+    return TRACKS.filter((t) => !t.sandbox && trackVisibleForTone(t, tone))
   }
 
   private clampHiddenTracks(): void {
+    if (this.raceApi?.get().randomTrack !== false) return
     const visible = this.menuTracks()
     const fallback = visible[0]?.id ?? TRACKS[0].id
     if (!visible.some((t) => t.id === this.selectedTrackId)) this.selectedTrackId = fallback
   }
 
+  /** Rychlý závod s Náhodnou: jiná trať než teď a opačný směr. Plácek ne. */
+  private rollRandomQuickTrack(): void {
+    const race = this.raceApi?.get()
+    if (!race || race.randomTrack === false) return
+    const pool = TRACKS.filter((tr) => !tr.sandbox)
+    if (pool.length === 0) return
+    let next = pool[Math.floor(Math.random() * pool.length)]!
+    if (pool.length > 1) {
+      let guard = 0
+      while (next.id === this.selectedTrackId && guard++ < 8) {
+        next = pool[Math.floor(Math.random() * pool.length)]!
+      }
+    }
+    this.selectedTrackId = next.id
+    this.raceApi?.set({ reverse: !race.reverse })
+  }
+
+  /** 1 kolo, 2–4 kola, 5+ kol. Anglicky lap / laps. */
+  private lapCountPhrase(n: number): string {
+    if (getLocale() === 'en') return n === 1 ? '1 lap' : `${n} laps`
+    if (n === 1) return '1 kolo'
+    if (n >= 2 && n <= 4) return `${n} kola`
+    return `${n} kol`
+  }
+
+  /** Rychlý závod s Náhodným peklostrojem. Koloběžka ne. */
+  private rollRandomVehicle(): void {
+    const race = this.raceApi?.get()
+    if (!race || race.randomVehicle === false) return
+    const pool = RACE_VEHICLE_KINDS.filter((k) => !isScooterTrapKind(k))
+    if (pool.length === 0) return
+    let next = pool[Math.floor(Math.random() * pool.length)]!
+    if (pool.length > 1) {
+      let guard = 0
+      while (next === this.selectedVehicle && guard++ < 8) {
+        next = pool[Math.floor(Math.random() * pool.length)]!
+      }
+    }
+    this.selectedVehicle = next
+    this.selectedBranch = vehicleBranch(next)
+  }
+
   private recordTracks(): TrackDef[] {
-    return TRACKS
+    return TRACKS.filter((tr) => !tr.sandbox)
   }
 
   private trackName(tr: TrackDef): string {
@@ -5403,21 +5623,19 @@ export class Menu {
     return (text === key ? t('hud.help') : text).replaceAll('\n', '<br/>')
   }
 
-  /** Info o pádu — jen pokud peklostroj umí umřít (monster / pomalé vozy vynechat). */
+  /** Info o pádu. Monster a pomalé vozy jen klid, trikové padají do zdi, rychlé nad 350. */
   private vehicleCrashInfoHtml(kind: VehicleKind): string {
-    if (vehicleBranch(kind) === 'monster') return ''
-    if (
-      kind === 'skate' ||
-      kind === 'skates' ||
-      kind === 'bike' ||
-      kind === 'rocketSkate' ||
-      kind === 'rocketSkates' ||
-      kind === 'rocketBike'
-    ) {
+    if (isScooterTrapKind(kind)) return ''
+    if (vehicleBranch(kind) === 'monster') {
+      return `<p class="tune-rules vehicle-crash-info">${t('vehicle.crash.chill')}</p>`
+    }
+    if (isFsBoardKind(kind)) {
       return `<p class="tune-rules vehicle-crash-info">${t('vehicle.crash.fs')}</p>`
     }
-    if (!catalogCanDieFromSpeed(kind)) return ''
-    return `<p class="tune-rules vehicle-crash-info">${t('vehicle.crash.speed')}</p>`
+    if (catalogCanDieFromSpeed(kind)) {
+      return `<p class="tune-rules vehicle-crash-info">${t('vehicle.crash.speed')}</p>`
+    }
+    return `<p class="tune-rules vehicle-crash-info">${t('vehicle.crash.chill')}</p>`
   }
 
   private slider(key: keyof PlayerTuningValues, label: string, value: number): string {
@@ -5606,35 +5824,31 @@ export class Menu {
       const label = this.root.querySelector('[data-atm-decor-val]')
       if (label) label.textContent = t(`menu.atmDecor.${decor}`)
     })
+    this.root.querySelectorAll<HTMLButtonElement>('[data-family]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.audioApi?.playClick?.()
+        const family = btn.dataset.family as ThemeFamily
+        this.pickThemeFamily(family, false)
+      })
+    })
+    this.root.querySelectorAll<HTMLButtonElement>('[data-family-gear]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        this.audioApi?.playClick?.()
+        const family = btn.dataset.familyGear as ThemeFamily
+        this.pickThemeFamily(family, true)
+      })
+    })
     this.root.querySelectorAll<HTMLButtonElement>('[data-tone]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.audioApi?.playClick?.()
         const tone = btn.dataset.tone as MenuTone
-        const ok: MenuTone[] = [
-          'klecany',
-          'cesko',
-          'neon',
-          'ember',
-          'ice',
-          'asphalt',
-          'moss',
-          'calendar',
-        ]
+        const ok: MenuTone[] = ['klecany', 'cesko', 'neon', 'ember', 'ice', 'asphalt', 'moss', 'calendar', 'v032']
         if (!ok.includes(tone)) return
-        if (tone !== 'calendar') this.calendarPackOpen = false
-        if (tone !== 'moss') this.warcraftPackOpen = false
         this.atmosphereApi?.set({ tone })
         this.render()
       })
-    })
-    this.root.querySelector<HTMLButtonElement>('[data-warcraft-gear]')?.addEventListener('click', (e) => {
-      e.preventDefault()
-      e.stopPropagation()
-      this.audioApi?.playClick?.()
-      this.atmosphereApi?.set({ tone: 'moss' })
-      this.warcraftPackOpen = !this.warcraftPackOpen
-      this.calendarPackOpen = false
-      this.render()
     })
     this.root.querySelectorAll<HTMLButtonElement>('[data-warcraft-pack]').forEach((btn) => {
       if (btn.dataset.tone) return
@@ -5646,15 +5860,6 @@ export class Menu {
         this.render()
       })
     })
-    this.root.querySelector<HTMLButtonElement>('[data-calendar-gear]')?.addEventListener('click', (e) => {
-      e.preventDefault()
-      e.stopPropagation()
-      this.audioApi?.playClick?.()
-      this.atmosphereApi?.set({ tone: 'calendar' })
-      this.calendarPackOpen = !this.calendarPackOpen
-      this.warcraftPackOpen = false
-      this.render()
-    })
     this.root.querySelectorAll<HTMLButtonElement>('[data-calendar-pack]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.audioApi?.playClick?.()
@@ -5664,6 +5869,21 @@ export class Menu {
         this.render()
       })
     })
+  }
+
+  private pickThemeFamily(family: ThemeFamily, fromGear: boolean): void {
+    const current = themeFamilyOf(this.atmosphereApi?.get().tone)
+    const fallback: Record<ThemeFamily, MenuTone> = {
+      world: 'cesko',
+      fantasy: 'moss',
+      classic: 'calendar',
+      archive: 'v032',
+    }
+    if (current !== family) this.atmosphereApi?.set({ tone: fallback[family] })
+    if (family === 'archive') this.themeFamilyOpen = null
+    else if (fromGear) this.themeFamilyOpen = this.themeFamilyOpen === family ? null : family
+    else this.themeFamilyOpen = family
+    this.render()
   }
 
   private bindAiLearn(): void {
@@ -5794,6 +6014,41 @@ export class Menu {
 
   private vehicleLabel(kind: VehicleKind): string {
     return t(`vehicle.${kind}`)
+  }
+
+  /** Malá značka vedle názvu dlaždice — stejná řádka, ať titulek nesedí výš. */
+  private vehicleMark(kind: VehicleKind): string {
+    const wheel = (cx: number, cy: number, r: number) =>
+      `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 ${-r * 2} 0`
+    const marks: Record<VehicleKind, string> = {
+      street: `M6 19l2-6h12l3 4h3v5H6z${wheel(10, 22, 2.2)}${wheel(23, 22, 2.2)}`,
+      cabrio: `M6 19l3-5h9l2 3h6v6H6z${wheel(10, 22, 2.2)}${wheel(23, 22, 2.2)}`,
+      muscle: `M3 19l2-5h16l3 3h5v6H3z${wheel(8, 22, 2.3)}${wheel(24, 22, 2.3)}`,
+      formula: `M2 18l10-7h14l4 5v4H2z${wheel(8, 20, 2)}${wheel(25, 20, 2)}`,
+      limo: `M2 18h28v5H2zM6 14h16v4H6z${wheel(7, 23, 2)}${wheel(25, 23, 2)}`,
+      monster: `M4 11h24v8H4zM7 8h18v3H7z${wheel(8, 22, 3.2)}${wheel(24, 22, 3.2)}`,
+      truck: `M3 9h14v13H3zM17 13h8l3 4v5h-11z${wheel(8, 23, 2.2)}${wheel(24, 23, 2.2)}`,
+      tank: `M3 16h26v7H3zM11 9h10v7H11z`,
+      buggy: `M4 17h24v5H4zM7 12h6v5H7zM19 12h6v5h-6z${wheel(8, 23, 2.4)}${wheel(24, 23, 2.4)}`,
+      humvee: `M3 13h26v9H3zM7 8h18v5H7z${wheel(8, 23, 2.4)}${wheel(24, 23, 2.4)}`,
+      moto: `${wheel(8, 22, 3.2)}${wheel(24, 20, 3.4)}M10 21l5-9h5l4 7`,
+      harley: `${wheel(7, 23, 3.6)}${wheel(25, 23, 3.6)}M9 22h12v-4H12z`,
+      kroska: `${wheel(9, 23, 2.3)}${wheel(22, 23, 2.3)}M11 22l4-9h5l2 9`,
+      naked: `${wheel(8, 22, 3)}${wheel(24, 22, 3)}M10 21l3-11h4l4 6 3 5`,
+      enduro: `${wheel(7, 23, 3.4)}${wheel(24, 23, 3.4)}M9 22l5-14h5l6 14`,
+      skate: `M4 14h24v4H4zM8 18h4v5H8zM20 18h4v5h-4z`,
+      rocketSkate: `M4 13h24v4H4zM8 17h4v5H8zM20 17h4v5h-4zM21 6h6l-2 7h-6z`,
+      skates: `M6 11h8v12H6zM18 11h8v12h-8z`,
+      rocketSkates: `M5 13h8v12H5zM19 13h8v12h-8zM13 5h6l-1 8h-4z`,
+      bike: `${wheel(8, 22, 3)}${wheel(24, 22, 3)}M10 21l6-13 6 13z`,
+      rocketBike: `${wheel(8, 22, 3)}${wheel(24, 22, 3)}M10 21l6-12 6 12zM18 4h8l-3 7h-7z`,
+      glider: `M2 14h10l2-5h4l2 5h10v4H2zM6 18h4v5H6zM22 18h4v5h-4z`,
+      nimbus: `M3 16c8-4 18-4 26 2-8 1-18 1-26-2zM8 19h16v3H8z`,
+      carpet: `M3 11h26l-3 8H6zM5 20h22v3H5z`,
+      scooter: `${wheel(11, 24, 2.2)}${wheel(22, 24, 2.2)}M13 23l4-15h4v4l2 11`,
+      rocketScooter: `${wheel(11, 24, 2.2)}${wheel(22, 24, 2.2)}M13 23l4-15h4v4l2 11M20 4h6l-2 6h-5z`,
+    }
+    return `<svg class="gta-veh-ico" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="${marks[kind]}"/></svg>`
   }
 
   private formatKc(n: number): string {

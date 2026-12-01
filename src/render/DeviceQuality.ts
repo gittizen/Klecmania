@@ -41,6 +41,7 @@ export function suggestVisualQuality(): VisualQuality {
         glScore += 1
       }
       if (/SwiftShader|Microsoft Basic|llvmpipe/i.test(renderer)) glScore -= 2
+      if (/Intel\(R\) (HD|UHD) Graphics/i.test(renderer) && !/Iris|Arc/i.test(renderer)) glScore -= 1
     }
   } catch {
     /* ignore */

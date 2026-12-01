@@ -351,6 +351,17 @@ export class Track {
     return id === 'kalimdor' || id === 'eastern' || id === 'pandaria' || id === 'northrend'
   }
 
+  storyPlace(t: number): { name: string; road: number; ground: number; sky: number; fog: number } | null {
+    const places = this.def.places
+    if (!places || places.length === 0) return null
+    const u = this.def.loop ? ((t % 1) + 1) % 1 : Math.max(0, Math.min(0.999, t))
+    let best = places[0]!
+    for (const p of places) {
+      if (p.at <= u + 0.001) best = p
+    }
+    return best
+  }
+
   private continentZone(t: number): StoryZone | null {
     if (this.def.id === 'kalimdor') return kalimdorZoneAt(t)
     if (this.def.id === 'eastern') return easternZoneAt(t)
@@ -768,6 +779,12 @@ export class Track {
         const zone = this.continentZone(i / segments) ?? kalimdorZoneAt(i / segments)
         paintPair(zone.road, zoneRoad)
         paintPair(zone.ground, zoneGround)
+      } else {
+        const place = this.storyPlace(i / segments)
+        if (place) {
+          paintPair(place.road, zoneRoad)
+          paintPair(place.ground, zoneGround)
+        }
       }
       if (prevPt) along += p.distanceTo(prevPt)
       prevPt = p.clone()
@@ -1333,6 +1350,7 @@ export class Track {
   private addStageFinishLandmark(): void {
     const id = this.def.id
     if (id === 'klecanek') return
+    if (id === 'kalimdor' || id === 'eastern' || id === 'northrend') return
     const fin = this.sample(1)
     const yaw = Math.atan2(fin.tangent.x, fin.tangent.z)
     const n = fin.normal
@@ -3360,7 +3378,9 @@ export class Track {
       for (const stamp of stamps) {
         for (let i = 0; i < stamp.n; i++) {
           const u = (i + 0.35) / stamp.n
-          const s = this.sample(t0 + u * (t1 - t0))
+          const tHere = t0 + u * (t1 - t0)
+          if (this.def.id !== 'pandaria' && this.isContinent() && tHere > 0.9) continue
+          const s = this.sample(tHere)
           for (const side of [1, -1] as const) {
             const jitter = side === 1 ? 0 : 0.45
             const footprint = Math.max(stamp.s[0], stamp.s[2]) * 0.7 + 3
@@ -3777,7 +3797,15 @@ export class Track {
     // Sandbox (Plácek) — žádné checkpointy
     if (this.def.sandbox) return
     // 3× méně než dřív (okruh 7→2, etapa 13→4), vždy ≥ 2
-    const n = this.def.loop ? 2 : this.isContinent() ? 12 : Math.max(2, Math.round(13 / 3))
+    const n = this.def.themeTone
+      ? this.def.loop
+        ? 6
+        : 8
+      : this.def.loop
+        ? 2
+        : this.isContinent()
+          ? 12
+          : Math.max(2, Math.round(13 / 3))
     for (let i = 0; i < n; i++) {
       const t = this.def.loop ? i / n : i / (n - 1)
       const s = this.sample(t)
@@ -4063,6 +4091,22 @@ export class Track {
     const fromIdx = Math.floor((((from % 1) + 1) % 1) * n)
     const toIdx = Math.floor((from + d) * n)
     return toIdx > fromIdx
+  }
+
+  /**
+   * Poslední checkpoint, který už hráč projel — nikdy ten před ním.
+   * t=0 je start.
+   */
+  lastPassedCheckpointT(t: number): number {
+    const n = this.checkpoints.length
+    if (n === 0) return 0
+    const here = Math.max(0, Math.min(0.999, t))
+    let best = 0
+    for (let i = 0; i < n; i++) {
+      const ct = this.def.loop ? i / n : i / Math.max(1, n - 1)
+      if (ct <= here + 0.001) best = ct
+    }
+    return best
   }
 
   findJumpPad(x: number, z: number): JumpPad | null {

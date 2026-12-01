@@ -1,9 +1,11 @@
 import {
+  EXOTIC_VEHICLE_KINDS,
   FREESTYLE_VEHICLE_KINDS,
   RACE_VEHICLE_KINDS,
   type VehicleKind,
 } from '../track/TrackDefs'
 import { isRocketFsKind } from '../vehicle/FsKinds'
+import { vehicleBranch } from '../vehicle/VehicleLook'
 import { sortKindsBySpeedDesc } from '../vehicle/VehicleProfiles'
 
 const STORAGE_KEY = 'klecgp.race'
@@ -24,6 +26,12 @@ export type RaceSettingsValues = {
   laps: number
   /** Solo: každý závod nové náhodné AI peklostroje (default) */
   randomOpponentsEachRace: boolean
+  /** Mimo kariéru: všechny větve proti sobě. Kariéra to nečte. */
+  allOpponents: boolean
+  /** Rychlý závod: pokaždé jiná trať a jiný směr. Vše kromě Plácku. */
+  randomTrack: boolean
+  /** Rychlý závod: pokaždé jiný peklostroj. Bez koloběžky. */
+  randomVehicle: boolean
   /** Peklostroje AI soupeřů (3 sloty) — platí když randomOpponentsEachRace=false */
   opponents: [VehicleKind, VehicleKind, VehicleKind]
 }
@@ -36,6 +44,9 @@ export const DEFAULT_RACE: RaceSettingsValues = {
   skipCountdown: false,
   laps: 3,
   randomOpponentsEachRace: true,
+  allOpponents: false,
+  randomTrack: true,
+  randomVehicle: true,
   opponents: ['street', 'moto', 'formula'],
 }
 
@@ -68,22 +79,30 @@ function normTransmission(raw: unknown, legacyManual?: unknown): TransmissionMod
   return 'auto'
 }
 
-/** Manuál / spojka neplatí pro freestyle peklostroje (skate, kolo). */
+/** Manuál / spojka neplatí pro freestyle a cizokrajné. */
 export function transmissionAllowedFor(kind: VehicleKind): boolean {
-  return !(FREESTYLE_VEHICLE_KINDS as string[]).includes(kind)
+  return vehicleBranch(kind) !== 'freestyle' && vehicleBranch(kind) !== 'exotic'
 }
 
 function isFreestyleKind(kind: VehicleKind): boolean {
-  return (FREESTYLE_VEHICLE_KINDS as string[]).includes(kind)
+  return vehicleBranch(kind) === 'freestyle' || vehicleBranch(kind) === 'exotic'
 }
 
 /**
- * Solo kategorie: freestyle mód NEBO freestyle peklostroj → jen skate/kolo.
- * Klasika s autem → jen ne-freestyle. (Multiplayer si kategorie nemíchá — cokoliv vs cokoliv.)
+ * Solo: freestyle jede proti freestyle. Cizokrajné proti freestyle a cizokrajným.
+ * Všichni proti všem pustí celý seznam. Kariéra tuhle volbu nevolá.
  */
-export function soloCategoryPool(playerKind: VehicleKind, freestyleMode: boolean): VehicleKind[] {
-  if (freestyleMode || isFreestyleKind(playerKind)) {
+export function soloCategoryPool(
+  playerKind: VehicleKind,
+  freestyleMode: boolean,
+  allOpponents = false,
+): VehicleKind[] {
+  if (allOpponents) return sortKindsBySpeedDesc(RACE_VEHICLE_KINDS)
+  if (freestyleMode || vehicleBranch(playerKind) === 'freestyle') {
     return [...FREESTYLE_VEHICLE_KINDS]
+  }
+  if (vehicleBranch(playerKind) === 'exotic') {
+    return sortKindsBySpeedDesc([...FREESTYLE_VEHICLE_KINDS, ...EXOTIC_VEHICLE_KINDS])
   }
   return sortKindsBySpeedDesc(RACE_VEHICLE_KINDS.filter((k) => !isFreestyleKind(k)))
 }
@@ -92,8 +111,9 @@ export function clampOpponentsToCategory(
   opponents: [VehicleKind, VehicleKind, VehicleKind],
   playerKind: VehicleKind,
   freestyleMode: boolean,
+  allOpponents = false,
 ): [VehicleKind, VehicleKind, VehicleKind] {
-  const pool = soloCategoryPool(playerKind, freestyleMode)
+  const pool = soloCategoryPool(playerKind, freestyleMode, allOpponents)
   const fallback = pool[0] ?? 'street'
   const fix = (k: VehicleKind) => (pool.includes(k) ? k : fallback)
   return [fix(opponents[0]), fix(opponents[1]), fix(opponents[2])]
@@ -126,6 +146,9 @@ export function loadRaceSettings(): RaceSettingsValues {
         typeof parsed.randomOpponentsEachRace === 'boolean'
           ? parsed.randomOpponentsEachRace
           : true,
+      allOpponents: parsed.allOpponents === true,
+      randomTrack: typeof parsed.randomTrack === 'boolean' ? parsed.randomTrack : true,
+      randomVehicle: typeof parsed.randomVehicle === 'boolean' ? parsed.randomVehicle : true,
       opponents: [
         normOpponent(op[0], DEFAULT_RACE.opponents[0]),
         normOpponent(op[1], DEFAULT_RACE.opponents[1]),
@@ -165,16 +188,18 @@ export function peekPersistedReverse(): boolean {
 export function randomOpponents(
   playerKind: VehicleKind = 'street',
   freestyleMode = false,
+  allOpponents = false,
 ): [VehicleKind, VehicleKind, VehicleKind] {
-  const pool = soloCategoryPool(playerKind, freestyleMode)
+  const pool = soloCategoryPool(playerKind, freestyleMode, allOpponents)
   const pick = () => pool[Math.floor(Math.random() * pool.length)] ?? 'street'
   const out: [VehicleKind, VehicleKind, VehicleKind] = [pick(), pick(), pick()]
-  // FS: zvyš šanci na raketového AI soupeře
-  if (freestyleMode || isFreestyleKind(playerKind)) {
-    const rockets = pool.filter(isRocketFsKind)
-    if (rockets.length > 0 && !out.some(isRocketFsKind)) {
-      out[Math.floor(Math.random() * 3)] = rockets[Math.floor(Math.random() * rockets.length)]!
-    }
+  const rockets = pool.filter(isRocketFsKind)
+  if (
+    (freestyleMode || isFreestyleKind(playerKind) || allOpponents) &&
+    rockets.length > 0 &&
+    !out.some(isRocketFsKind)
+  ) {
+    out[Math.floor(Math.random() * 3)] = rockets[Math.floor(Math.random() * rockets.length)]!
   }
   return out
 }

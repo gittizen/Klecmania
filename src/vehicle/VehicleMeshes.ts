@@ -67,6 +67,15 @@ export function createVehicleMesh(kind: VehicleKind, color: number, neon = 0x7a8
     case 'rocketBike':
       g = createRocketBicycle(paint, -1)
       break
+    case 'glider':
+      g = createPodracer(paint)
+      break
+    case 'nimbus':
+      g = createNimbus(paint)
+      break
+    case 'carpet':
+      g = createFlyingCarpet(paint)
+      break
     case 'scooter':
       g = createScooter(paint, -1)
       break
@@ -82,6 +91,234 @@ export function createVehicleMesh(kind: VehicleKind, color: number, neon = 0x7a8
     })
   }
   return g
+}
+
+/** Anakinův kluzák: dva motory vpředu, kokpit vzadu, ocelová lana. */
+function createPodracer(color: number): THREE.Group {
+  const g = new THREE.Group()
+  const blue = matLambert(0x2f6fd0)
+  const silver = matLambert(0xc5ced6)
+  const dark = matLambert(0x1c2430)
+  const skin = matLambert(0xc4a882)
+  const suit = matLambert(color)
+
+  for (const side of [-1, 1] as const) {
+    const engine = new THREE.Group()
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.4, 1.85, 10), blue)
+    body.rotation.x = Math.PI / 2
+    engine.add(body)
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 2.05), silver)
+    stripe.position.y = 0.2
+    engine.add(stripe)
+    for (const scoop of [-0.55, 0, 0.55]) {
+      const prong = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.28, 0.16), silver)
+      prong.position.set(0, 0.16, 0.95 + scoop * 0.15)
+      engine.add(prong)
+    }
+    const intake = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.22, 10), dark)
+    intake.rotation.x = Math.PI / 2
+    intake.position.z = 1.12
+    engine.add(intake)
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.7, 7), matLambert(0xff8a28))
+    flame.rotation.x = -Math.PI / 2
+    flame.position.z = -1.28
+    flame.userData.turboFlame = true
+    flame.visible = false
+    engine.add(flame)
+    engine.position.set(side * 0.72, 0.85, 1.35)
+    g.add(engine)
+    addControlCable(g, side * 0.72, 0.78, 0.2, side * 0.28, 0.62, -0.55, side)
+  }
+
+  const binder = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.06, 0.08), silver)
+  binder.position.set(0, 0.95, 2.15)
+  g.add(binder)
+
+  const pod = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.38, 1.15), silver)
+  pod.position.set(0, 0.48, -0.85)
+  paint(pod)
+  g.add(pod)
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.22, 0.28), dark)
+  nose.position.set(0, 0.5, -0.22)
+  g.add(nose)
+  const canopy = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 0.7), matGlass())
+  canopy.position.set(0, 0.74, -0.8)
+  g.add(canopy)
+
+  const rider = new THREE.Group()
+  rider.userData.motoRider = true
+  rider.position.set(0, 0.15, -0.85)
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.36, 0.28), suit)
+  paintRider(torso)
+  torso.position.set(0, 0.72, 0)
+  rider.add(torso)
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 7), skin)
+  head.position.set(0, 1.02, 0.04)
+  rider.add(head)
+  const helm = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), dark)
+  paintHelm(helm)
+  helm.position.set(0, 1.06, 0.02)
+  rider.add(helm)
+  g.add(rider)
+  g.scale.setScalar(1.35)
+  return g
+}
+
+/** Nimbus: jezdec sedí obkročmo na koštěti, ruce vpředu na násadě. */
+function createNimbus(color: number): THREE.Group {
+  const g = new THREE.Group()
+  const wood = matLambert(0x8a5a32)
+  const bristleMat = matLambert(0x6a5030)
+  const band = matLambert(0xc0c6cc)
+  const cloth = matLambert(color)
+  const skin = matLambert(0xc4a882)
+  const dark = matLambert(0x1a1a1a)
+
+  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 2.5, 7), wood)
+  stick.rotation.x = Math.PI / 2
+  stick.position.set(0, 0.72, 0.15)
+  g.add(stick)
+  const twigs = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.7, 7), bristleMat)
+  twigs.rotation.x = -Math.PI / 2
+  twigs.position.set(0, 0.72, -1.15)
+  g.add(twigs)
+  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.08, 7), band)
+  cuff.rotation.x = Math.PI / 2
+  cuff.position.set(0, 0.72, -0.78)
+  g.add(cuff)
+
+  const rider = new THREE.Group()
+  rider.userData.motoRider = true
+  const hip = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 0.28), cloth)
+  paintRider(hip)
+  hip.position.set(0, 0.92, 0.05)
+  rider.add(hip)
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.42, 0.26), cloth)
+  paintRider(torso)
+  torso.position.set(0, 1.22, 0.16)
+  torso.rotation.x = 0.35
+  rider.add(torso)
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 7), skin)
+  head.position.set(0, 1.52, 0.28)
+  rider.add(head)
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.6), dark)
+  paintHelm(hair)
+  hair.position.set(0, 1.58, 0.22)
+  rider.add(hair)
+  for (const side of [-1, 1] as const) {
+    const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.42), cloth)
+    paintRider(thigh)
+    thigh.position.set(side * 0.16, 0.78, -0.05)
+    thigh.rotation.x = 0.4
+    rider.add(thigh)
+    const shin = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.32), dark)
+    shin.position.set(side * 0.16, 0.7, -0.38)
+    rider.add(shin)
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.42), cloth)
+    paintRider(arm)
+    arm.position.set(side * 0.16, 1.12, 0.48)
+    arm.rotation.x = -0.9
+    rider.add(arm)
+  }
+  g.add(rider)
+  g.scale.setScalar(1.35)
+  return g
+}
+
+/** Létající koberec: člověk v tureckém sedu uprostřed koberce. */
+function createFlyingCarpet(color: number): THREE.Group {
+  const g = new THREE.Group()
+  const rugMat = matLambert(color)
+  const gold = matLambert(0xe8c872)
+  const cloth = matLambert(0x243044)
+  const skin = matLambert(0xc4a882)
+  const dark = matLambert(0x1a1a1a)
+
+  const rug = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.06, 2.05), rugMat)
+  rug.position.set(0, 0.42, 0)
+  paint(rug)
+  g.add(rug)
+  const pattern = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.02, 1.15), gold)
+  pattern.position.set(0, 0.46, 0)
+  g.add(pattern)
+  for (const z of [-1.05, 1.05] as const) {
+    const fringe = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.04, 0.12), gold)
+    fringe.position.set(0, 0.4, z)
+    g.add(fringe)
+  }
+
+  const rider = new THREE.Group()
+  rider.userData.motoRider = true
+  const hip = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.14, 0.36), cloth)
+  paintRider(hip)
+  hip.position.set(0, 0.62, 0)
+  rider.add(hip)
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.4, 0.26), cloth)
+  paintRider(torso)
+  torso.position.set(0, 0.9, 0)
+  rider.add(torso)
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 7), skin)
+  head.position.set(0, 1.22, 0.02)
+  rider.add(head)
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), dark)
+  paintHelm(hair)
+  hair.position.set(0, 1.28, 0)
+  rider.add(hair)
+  for (const side of [-1, 1] as const) {
+    const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.1, 0.14), cloth)
+    paintRider(thigh)
+    thigh.position.set(side * 0.28, 0.56, 0.05)
+    thigh.rotation.z = side * 0.15
+    rider.add(thigh)
+    const shin = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.32), cloth)
+    paintRider(shin)
+    shin.position.set(side * 0.22, 0.52, 0.22)
+    rider.add(shin)
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.28, 0.08), skin)
+    arm.position.set(side * 0.24, 0.78, 0.08)
+    arm.rotation.z = side * 0.4
+    rider.add(arm)
+  }
+  g.add(rider)
+  g.scale.setScalar(1.25)
+  return g
+}
+
+function addControlCable(
+  g: THREE.Group,
+  x0: number,
+  y0: number,
+  z0: number,
+  x1: number,
+  y1: number,
+  z1: number,
+  side: number,
+): void {
+  const grp = new THREE.Group()
+  grp.userData.exoticCable = true
+  grp.userData.cableSide = side
+  const mat = matLambert(0x9aa3ad)
+  const steps = 6
+  const up = new THREE.Vector3(0, 1, 0)
+  const dir = new THREE.Vector3()
+  for (let i = 0; i < steps; i++) {
+    const t0 = i / steps
+    const t1 = (i + 1) / steps
+    const sag = (t: number) => Math.sin(Math.PI * t) * 0.22
+    const ax = x0 + (x1 - x0) * t0
+    const ay = y0 + (y1 - y0) * t0 - sag(t0)
+    const az = z0 + (z1 - z0) * t0
+    const bx = x0 + (x1 - x0) * t1
+    const by = y0 + (y1 - y0) * t1 - sag(t1)
+    const bz = z0 + (z1 - z0) * t1
+    dir.set(bx - ax, by - ay, bz - az)
+    const len = Math.max(0.05, dir.length())
+    const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, len, 5), mat)
+    seg.position.set((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2)
+    seg.quaternion.setFromUnitVectors(up, dir.normalize())
+    grp.add(seg)
+  }
+  g.add(grp)
 }
 
 function paint(mesh: THREE.Mesh): void {

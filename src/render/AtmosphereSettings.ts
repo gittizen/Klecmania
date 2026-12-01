@@ -14,9 +14,12 @@ export type MenuTone =
   | 'moss'
   | 'asphalt'
   | 'calendar'
+  | 'v032'
 
 /** Podstyly jen pro tone = calendar. */
-export type CalendarPack = 'classic' | 'blonde' | 'redhead' | 'global'
+export type CalendarPack = 'classic' | 'elegant' | 'oldschool'
+
+export type ThemeFamily = 'world' | 'fantasy' | 'classic' | 'archive'
 
 /** Mech — hrdinské sady ve stylu Warcraftu. */
 export type WarcraftPack = 'warcraft' | 'alliance' | 'horde'
@@ -45,8 +48,9 @@ const MENU_TONES: MenuTone[] = [
   'asphalt',
   'moss',
   'calendar',
+  'v032',
 ]
-export const CALENDAR_PACKS: CalendarPack[] = ['classic', 'blonde', 'redhead', 'global']
+export const CALENDAR_PACKS: CalendarPack[] = ['classic', 'elegant', 'oldschool']
 export const WARCRAFT_PACKS: WarcraftPack[] = ['warcraft', 'alliance', 'horde']
 
 /** Staré tóny → nový výchozí / nejbližší. */
@@ -55,7 +59,7 @@ const TONE_MIGRATE: Record<string, MenuTone> = {
   violet: 'calendar',
 }
 
-/** Default: vesnické Klecany (id cesko — fotka polí) + bohaté dekorace. */
+/** Default: Klecany (id cesko — kreslená vesnice) + bohaté dekorace. */
 export const DEFAULT_ATMOSPHERE: AtmosphereSettingsValues = {
   fog: 'normal',
   decor: 'rich',
@@ -88,10 +92,15 @@ function migrateWarcraftPack(raw: unknown): WarcraftPack {
 }
 
 function migrateCalendarPack(raw: unknown): CalendarPack {
-  if (typeof raw === 'string' && CALENDAR_PACKS.includes(raw as CalendarPack)) {
-    return raw as CalendarPack
-  }
-  return DEFAULT_ATMOSPHERE.calendarPack
+  if (raw === 'classic' || raw === 'elegant' || raw === 'oldschool') return raw
+  return 'classic'
+}
+
+/** Čtyři skupiny témat. Id tónů zůstávají, ať se nerozbijí tratě a uložené volby. */
+export function themeFamilyOf(tone: string | undefined): ThemeFamily | null {
+  if (tone === 'cesko' || tone === 'klecany' || tone === 'neon') return 'world'
+  if (tone === 'moss' || tone === 'asphalt' || tone === 'ice' || tone === 'ember') return 'fantasy'
+  return tone === 'calendar' ? 'classic' : tone === 'v032' ? 'archive' : null
 }
 
 export function loadAtmosphereSettings(): AtmosphereSettingsValues {
@@ -220,7 +229,7 @@ export function menuArtForTone(
 } {
   const key = tone === 'calendar' ? calendarArtSuffix(calendarPack) : tone
   // WebP menu arty (menší decode); JPG zůstávají jako zdroj / fallback soubory.
-  const art = (p: string) => `${assetUrl(p.replace(/\.jpe?g$/i, '.webp'))}?v=17`
+  const art = (p: string) => `${assetUrl(p.replace(/\.jpe?g$/i, '.webp'))}?v=19`
   if (tone === 'moss' && warcraftPack === 'horde') {
     const h = (slot: string) => art(`menu/horde-${slot}.jpg`)
     return {
@@ -279,6 +288,62 @@ export function menuArtForTone(
       jet: art('menu/tile-jet-start.jpg'),
       multi: art('menu/tile-multi-grid.jpg'),
       join: art('menu/tile-join-lobby.jpg'),
+    }
+  }
+  if (tone === 'v032') {
+    const f = (name: string) => art(`menu/${name}-cesko.jpg`)
+    return {
+      bg: f('bg'),
+      race: f('race'),
+      garage: f('garage'),
+      tracks: f('tracks'),
+      settings: f('settings'),
+      board: f('board'),
+      championship: f('bg'),
+      jet: f('race'),
+      multi: f('garage'),
+      join: f('tracks'),
+    }
+  }
+  if (tone === 'calendar') {
+    const packName =
+      calendarPack === 'elegant' ? 'elegant' : calendarPack === 'oldschool' ? 'oldschool' : 'calendar'
+    const slot = (name: string) => art(`menu/theme-${packName}-${name}.jpg`)
+    return {
+      bg: slot('bg'),
+      race: slot('road'),
+      garage: slot('gate'),
+      tracks: slot('tracks'),
+      settings: slot('season'),
+      board: slot('board'),
+      championship: slot('bg'),
+      jet: slot('ride'),
+      multi: slot('multi'),
+      join: slot('gate'),
+    }
+  }
+  const illustrated: Partial<Record<MenuTone, string>> = {
+    asphalt: 'potter',
+    ice: 'lotr',
+    ember: 'starwars',
+    cesko: 'klecany',
+    klecany: 'cesko',
+    neon: 'neon',
+  }
+  const pack = illustrated[tone]
+  if (pack) {
+    const slot = (name: string) => art(`menu/theme-${pack}-${name}.jpg`)
+    return {
+      bg: slot('bg'),
+      race: slot('road'),
+      garage: slot('gate'),
+      tracks: slot('tracks'),
+      settings: slot('season'),
+      board: slot('board'),
+      championship: slot('bg'),
+      jet: slot('ride'),
+      multi: slot('multi'),
+      join: slot('gate'),
     }
   }
   return {
