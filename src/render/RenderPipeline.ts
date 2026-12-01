@@ -73,13 +73,15 @@ export class RenderPipeline {
     settings: VisualSettingsValues,
   ) {
     this.settings = { ...settings }
-    this.renderer = new THREE.WebGLRenderer({
+    const glOpts: THREE.WebGLRendererParameters & { desynchronized?: boolean } = {
       canvas,
       antialias: settings.quality !== 'perf',
       powerPreference: 'high-performance',
+      desynchronized: true,
       stencil: false,
       depth: true,
-    })
+    }
+    this.renderer = new THREE.WebGLRenderer(glOpts)
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     // Default: bez ACES/composer — plynulost. Cinematic zapne ACES + bloom.
     this.renderer.toneMapping = usePostFx(settings)

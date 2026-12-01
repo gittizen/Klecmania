@@ -65,5 +65,5 @@
 - **0.0.2** — Klec GP (git branch `0.2`).
 - **0.0.1** — Vertex GP (git branch `0.1`).
 
-Local `versions/` folders and older tags (`v0.4.0`…`v0.8.0`) are kept; hub playables are **0.0.1 / 0.0.2 / 0.3**.
+Local notes `versions/0.3.4`–`0.3.8` are the old labels 0.4–0.8. They sit before public **0.4**. Hub playables are **0.1 / 0.2 / 0.3 / 0.4**.
 

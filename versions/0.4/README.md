@@ -1,22 +1,17 @@
-# 0.4 — reálnější svět
+# 0.4 — KlecMania *(teď)*
 
-Oproti 0.3: okolí, terén, stíny — mapy už nejsou „auto nad deskou“.
+Veřejná verze. Jméno, sezóny, dotykové řízení, skokánky, Warcraft a čtyři kontinenty.
 
 ## Hrát
 https://gittizen.github.io/vertex-gp/0.4/
 
-## Co se změnilo oproti 0.3
-- Berm / apron / blanket, usazené budovy, hustší roadside  
-- Unikátní podklady map (Námko, noc, rally…)  
-- Stíny bez mizícího asfaltu; contact stín pod autem  
-- Hub verzí se screenshoty; Netlify + Pages jako standard  
-
-**Řešilo se:** fog „jezera“, z-fight, blanket přes asfalt, FPS u velkého groundu.
+## Co je tu navíc proti 0.3
+- Jméno Jezdec, sezóny, řízení na telefonu, bez drift brzdy
+- Skokánky, témata Warcraft / Aliance / Horda
+- Kalimdor, Východní Království, Pandaria, Northrend jen ve Warcraftu
+- Smyčka jede na obnově displeje, i nad 60, když to obrazovka umí
 
 Celý příběh verzí: [../../VERSIONS.md](../../VERSIONS.md)
 
 ## Screenshot
 ![Gameplay 0.4](./screenshot.png)
-
-## Git
-- větev / ref: `0.4` · tag `v0.4.0`

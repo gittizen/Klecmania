@@ -29,6 +29,10 @@ import {
   type VisualSettingsValues,
 } from '../render/VisualSettings'
 import { createSkyGradientTexture, tickSkyBackdrop } from '../render/SkyBackdrop'
+import { kalimdorZoneAt } from '../track/KalimdorZones'
+import { easternZoneAt } from '../track/EasternKingdoms'
+import { pandariaZoneAt } from '../track/Pandaria'
+import { northrendZoneAt } from '../track/Northrend'
 import {
   loadRaceSettings,
   peekPersistedReverse,
@@ -174,6 +178,7 @@ export class Game {
     league: ChampLeague
   } | null = null
   private recordsSaved = false
+  private kalimdorZone = ''
   /** Po dojetí šamp kola: true = Enter → další mapa, false = Enter → znovu. */
   private lastChampAdvanced: boolean | null = null
   /** Pauza na mapě (Esc). */
@@ -1404,11 +1409,71 @@ export class Game {
     this.syncMobileFsPad()
   }
 
+  private zoneSkyNow = new THREE.Color()
+  private zoneFogNow = new THREE.Color()
+  private zoneGroundNow = new THREE.Color()
+  private zoneSkyTo = new THREE.Color()
+  private zoneFogTo = new THREE.Color()
+  private zoneGroundTo = new THREE.Color()
+  private zoneBlend = 1
+
+  private syncKalimdorZone(dt = 0): void {
+    const id = this.track.def.id
+    const zone =
+      id === 'kalimdor'
+        ? kalimdorZoneAt(this.player?.trackT ?? 0)
+        : id === 'eastern'
+          ? easternZoneAt(this.player?.trackT ?? 0)
+          : id === 'pandaria'
+            ? pandariaZoneAt(this.player?.trackT ?? 0)
+            : id === 'northrend'
+              ? northrendZoneAt(this.player?.trackT ?? 0)
+              : null
+    if (!zone) return
+    if (this.race.phase !== 'countdown' && this.race.phase !== 'racing') return
+    if (zone.name !== this.kalimdorZone) {
+      if (!this.hud.showZone(zone.name)) return
+      this.zoneSkyNow.copy(this.zoneSkyTo)
+      this.zoneFogNow.copy(this.zoneFogTo)
+      this.zoneGroundNow.copy(this.zoneGroundTo)
+      if (!this.kalimdorZone) {
+        this.zoneSkyNow.setHex(zone.sky)
+        this.zoneFogNow.setHex(zone.fog)
+        this.zoneGroundNow.setHex(zone.ground)
+      }
+      this.zoneSkyTo.setHex(zone.sky)
+      this.zoneFogTo.setHex(zone.fog)
+      this.zoneGroundTo.setHex(zone.ground)
+      this.zoneBlend = 0
+      this.kalimdorZone = zone.name
+    }
+    if (this.zoneBlend >= 1) return
+    this.zoneBlend = Math.min(1, this.zoneBlend + dt * 0.48)
+    const k = this.zoneBlend * this.zoneBlend * (3 - 2 * this.zoneBlend)
+    const sky = this.zoneSkyNow.clone().lerp(this.zoneSkyTo, k)
+    const fog = this.zoneFogNow.clone().lerp(this.zoneFogTo, k)
+    const ground = this.zoneGroundNow.clone().lerp(this.zoneGroundTo, k)
+    if (this.scene.fog) this.scene.fog.color.copy(fog)
+    if (!(this.scene.background instanceof THREE.Color)) this.scene.background = new THREE.Color()
+    ;(this.scene.background as THREE.Color).copy(sky)
+    this.track.skyBackdrop?.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return
+      const m = obj.material
+      if (Array.isArray(m) || !(m instanceof THREE.MeshLambertMaterial)) return
+      if (obj.name.startsWith('distantMountains')) m.color.copy(ground)
+      else if (obj.name === 'horizonHaze') m.color.copy(fog)
+    })
+    const hemi = this.scene.getObjectByName('hemi') as THREE.HemisphereLight | undefined
+    hemi?.color.copy(sky)
+    hemi?.groundColor.copy(ground)
+  }
+
   private applyTheme(def: (typeof TRACKS)[number]): void {
     const { fog } = def.theme
     // UE-stylový gradient (equirect) — levnější než sky dome mesh
     const prevBg = this.scene.background
     const skyTex = createSkyGradientTexture(def)
+    this.kalimdorZone = ''
     this.scene.background = skyTex
     if (prevBg instanceof THREE.Texture && !prevBg.userData.sharedSky) prevBg.dispose()
     // Reflexe laku = stejné nebe (ne studio RoomEnvironment)
@@ -1675,12 +1740,12 @@ export class Game {
     this.fpsShown = Math.round(this.fpsFrames / this.fpsAcc)
     this.fpsAcc = 0
     this.fpsFrames = 0
-    // Bloom auto-throttle: pod 55 vypni, nad 58 vrať (jen když user bloom chce)
+    // Bloom auto-throttle: pod 55 vypni. Zpět, až zase drží aspoň 60 nebo víc, když to displej umí.
     if (this.visual.bloom && this.visual.quality !== 'perf' && this.lastTrackId !== 'city') {
       if (!this.bloomThrottled && this.fpsShown < 55) {
         this.bloomThrottled = true
         this.applyVisual()
-      } else if (this.bloomThrottled && this.fpsShown >= 58) {
+      } else if (this.bloomThrottled && this.fpsShown >= 60) {
         this.bloomThrottled = false
         this.applyVisual()
       }
@@ -1930,6 +1995,7 @@ export class Game {
     }
 
     tickSkyBackdrop(this.track.skyBackdrop, dt)
+    this.syncKalimdorZone(dt)
 
     if (this.race.phase === 'finished' && !this.recordsSaved) {
       this.recordsSaved = true

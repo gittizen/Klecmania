@@ -91,6 +91,27 @@ export function createSkyGradientTexture(def: TrackDef): THREE.CanvasTexture {
   return tex
 }
 
+/** Překreslí už použité nebe — Kalimdor mění zónu bez nové textury. */
+export function repaintSkyGradient(tex: THREE.Texture, sky: number, fog: number, ground: number): void {
+  const canvas = tex.image as HTMLCanvasElement | undefined
+  if (!canvas || typeof canvas.getContext !== 'function') return
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  const w = canvas.width
+  const h = canvas.height
+  const zenith = mixHex(sky, 0xffffff, 0.08)
+  const mid = mixHex(sky, fog, 0.4)
+  const grad = ctx.createLinearGradient(0, 0, 0, h)
+  grad.addColorStop(0, zenith)
+  grad.addColorStop(0.42, mixHex(sky, sky, 0))
+  grad.addColorStop(0.62, mid)
+  grad.addColorStop(0.78, mixHex(fog, fog, 0))
+  grad.addColorStop(1, mixHex(fog, ground, 0.45))
+  ctx.fillStyle = grad
+  ctx.fillRect(0, 0, w, h)
+  tex.needsUpdate = true
+}
+
 function cloudTexture(kind: WorldKind, night: boolean): THREE.CanvasTexture {
   const key = `cloud-v4-${kind}-${night ? 'n' : 'd'}`
   const cached = cloudTexCache.get(key)

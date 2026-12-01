@@ -1,10 +1,6 @@
-# 0.7 — KlecMania
+# 0.3.7 — KlecMania
 
-**Oproti 0.6:** rebrand na **KlecMania** (logo skate pink/cyan beze změny) + Space drift brzda, mute, bike boost, Tarantino Klecany.
-
-## Hrát
-- Netlify (produkce zatím): https://klecmania.netlify.app/
-- GitHub Pages archiv: https://gittizen.github.io/vertex-gp/0.7/
+Dřív označené jako 0.7. Patří před veřejnou 0.4. Oproti 0.3.6: rebrand na **KlecMania** (logo skate pink/cyan beze změny) + Space drift brzda, mute, bike boost, Tarantino Klecany.
 
 ## Co je nového
 - Název **KlecMania** v UI / title / docs — logo KCLC **stejné** (růžová K/L, cyan C)
@@ -16,6 +12,6 @@
 - Mobil: FS pady, pauza, větší Plácek; oddělený scroll v tuningu
 
 ## Tag
-- `v0.7.0`
+- `v0.7.0` (jen archiv, není to novější než 0.4)
 
 Celý příběh verzí: [../../VERSIONS.md](../../VERSIONS.md)

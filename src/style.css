@@ -174,6 +174,26 @@ html.portrait-blocked #app {
   display: none !important;
 }
 
+.hud-zone {
+  position: absolute;
+  top: 16%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  padding: 8px 18px;
+  border: 1px solid rgba(224, 184, 74, 0.7);
+  background: rgba(12, 10, 8, 0.72);
+  color: #f6edd4;
+  font-size: 1.35rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.hud-zone[hidden] {
+  display: none !important;
+}
+
 .hud-split-time {
   font-family: "Barlow Condensed", "DM Sans", sans-serif;
   font-size: clamp(36px, 7vw, 52px);
@@ -2427,6 +2447,87 @@ html.portrait-blocked #app {
   pointer-events: auto;
 }
 
+.patch-note {
+  position: fixed;
+  top: max(18px, env(safe-area-inset-top));
+  left: max(22px, env(safe-area-inset-left));
+  z-index: 60;
+  pointer-events: auto;
+}
+
+.patch-note-btn {
+  appearance: none;
+  width: 44px;
+  min-height: 34px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(10, 14, 22, 0.72);
+  backdrop-filter: blur(8px);
+  color: #eef3f8;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.patch-note-pop {
+  display: none;
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  width: min(420px, 86vw);
+  max-height: min(70vh, 520px);
+  overflow: auto;
+  padding: 14px 16px 12px;
+  border-radius: 14px;
+  background: rgba(10, 14, 22, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #eef3f8;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+
+.patch-note:hover .patch-note-pop,
+.patch-note:focus-within .patch-note-pop {
+  display: block;
+}
+
+.patch-note-date {
+  margin: 0 0 4px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.patch-note-title {
+  margin: 0 0 8px;
+  font-family: "Barlow Condensed", "Instrument Sans", sans-serif;
+  font-size: 22px;
+  letter-spacing: 0.04em;
+}
+
+.patch-note-list {
+  margin: 0;
+  padding-left: 1.1em;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.patch-note-list li + li {
+  margin-top: 6px;
+}
+
+.patch-note-future,
+.patch-note-prefer {
+  margin: 12px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.patch-note-prefer {
+  font-weight: 700;
+}
+
 .lang-btn,
 .mute-btn {
   appearance: none;
@@ -2819,10 +2920,10 @@ html.portrait-blocked #app {
 
 .menu-nav-back--split {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
 
 /* Zpět = levý slot; OK (+ Tuning) = pravý slot — stejné pozice jako dřív, jen prohozené */
@@ -2835,9 +2936,10 @@ html.portrait-blocked #app {
 .menu-nav-back--split .menu-nav-right {
   order: 2;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 8px;
   margin-left: auto;
+  min-width: 0;
 }
 
 .menu-nav-back--split > .menu-trophy-next,
@@ -2858,8 +2960,31 @@ html.portrait-blocked #app {
 }
 
 .menu-nav-back--split .menu-esc-hint {
-  order: 3;
-  width: 100%;
+  position: absolute;
+  left: 50%;
+  right: auto;
+  width: auto;
+  max-width: 42%;
+  transform: translateX(-50%);
+  order: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .menu-nav-back--split .menu-back-btn,
+  .menu-nav-back--split .menu-tune-btn,
+  .menu-nav-back--split .menu-trophy-next {
+    min-width: 0;
+    flex: 0 1 auto;
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+
+  .menu-nav-back--split .menu-esc-hint {
+    display: none;
+  }
 }
 
 .lb-track-details {
@@ -2939,11 +3064,43 @@ html.portrait-blocked #app {
 
 @media (max-width: 720px) {
   .menu-nav-back .menu-back-btn {
-    min-width: 112px;
-    min-height: 48px;
-    font-size: 16px;
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px 10px;
+    font-size: 14px;
   }
 }
+
+@media (orientation: portrait) and (max-width: 900px) {
+  .gta-home.menu-settings-hub .gta-home-scroll {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .gta-home.menu-settings-hub .home-actions {
+    max-width: none;
+    width: 100%;
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    align-content: stretch;
+    gap: var(--gta-tiles-gap, 8px);
+  }
+
+  .gta-home.menu-settings-hub .home-actions > .home-panel {
+    min-height: 0;
+    height: 100%;
+  }
+
+  .gta-home.menu-settings-hub .home-actions > .settings-advanced {
+    grid-column: 1 / -1;
+    height: auto;
+    margin-top: 0;
+  }
+}
+
+/* Landscape telefon drží stejnou mřížku jako PC — žádný sloupec navíc. */
 
 #menu {
   position: fixed;
@@ -3004,10 +3161,6 @@ html.portrait-blocked #app {
   --menu-photo: url('/menu/bg-cesko.webp');
 }
 
-#menu[data-tone='cesko'] .gta-tile {
-  border-color: rgba(255, 106, 154, 0.55);
-}
-
 #menu[data-tone='neon'] {
   --menu-bg-a: rgba(18, 8, 16, 0.55);
   --menu-bg-b: rgba(6, 10, 18, 0.72);
@@ -3044,16 +3197,43 @@ html.portrait-blocked #app {
   --menu-photo: url('/menu/bg-ice.webp');
 }
 
-#menu[data-tone='moss'] {
-  --menu-bg-a: rgba(12, 24, 16, 0.95);
-  --menu-bg-b: rgba(6, 14, 10, 0.97);
-  --menu-glow-a: rgba(74, 222, 128, 0.14);
-  --menu-glow-b: rgba(52, 211, 153, 0.1);
-  --menu-accent: #4ade80;
-  --menu-accent-2: #34d399;
-  --menu-shell: rgba(10, 20, 14, 0.8);
-  --menu-text: #ecfdf5;
-  --menu-photo: url('/menu/bg-moss.webp');
+#menu[data-tone='moss'],
+#entry[data-tone='moss'] {
+  --menu-bg-a: rgba(28, 18, 10, 0.38);
+  --menu-bg-b: rgba(8, 6, 4, 0.58);
+  --menu-glow-a: rgba(224, 176, 64, 0.22);
+  --menu-glow-b: rgba(120, 84, 36, 0.14);
+  --menu-accent: #e0b84a;
+  --menu-accent-2: #8d6a32;
+  --menu-shell: rgba(24, 16, 10, 0.62);
+  --menu-text: #f6edd4;
+  --menu-photo: url('/menu/warcraft-azeroth.webp');
+}
+
+#menu[data-tone='moss'][data-warcraft='alliance'],
+#entry[data-tone='moss'][data-warcraft='alliance'] {
+  --menu-bg-a: rgba(10, 24, 52, 0.36);
+  --menu-bg-b: rgba(6, 12, 28, 0.58);
+  --menu-glow-a: rgba(96, 164, 255, 0.22);
+  --menu-glow-b: rgba(214, 176, 72, 0.16);
+  --menu-accent: #7eb6ff;
+  --menu-accent-2: #e6c35c;
+  --menu-shell: rgba(8, 18, 40, 0.62);
+  --menu-text: #e7f1ff;
+  --menu-photo: url('/menu/alliance-stormwind.webp');
+}
+
+#menu[data-tone='moss'][data-warcraft='horde'],
+#entry[data-tone='moss'][data-warcraft='horde'] {
+  --menu-bg-a: rgba(42, 8, 8, 0.4);
+  --menu-bg-b: rgba(10, 4, 4, 0.62);
+  --menu-glow-a: rgba(220, 48, 32, 0.24);
+  --menu-glow-b: rgba(240, 160, 48, 0.12);
+  --menu-accent: #e23b2f;
+  --menu-accent-2: #f0c14a;
+  --menu-shell: rgba(32, 8, 8, 0.64);
+  --menu-text: #ffe8df;
+  --menu-photo: url('/menu/horde-orgrimmar.webp');
 }
 
 #menu[data-tone='asphalt'] {
@@ -3114,7 +3294,15 @@ html.portrait-blocked #app {
 }
 
 #entry[data-tone='moss'] {
-  background: radial-gradient(ellipse at 50% 30%, #102418 0%, #060e0a 55%, #040805 100%);
+  background: radial-gradient(ellipse at 50% 30%, #3a2c16 0%, #14100c 55%, #080705 100%);
+}
+
+#entry[data-tone='moss'][data-warcraft='alliance'] {
+  background: radial-gradient(ellipse at 50% 30%, #16325c 0%, #0c1424 55%, #060a12 100%);
+}
+
+#entry[data-tone='moss'][data-warcraft='horde'] {
+  background: radial-gradient(ellipse at 50% 30%, #4a1612 0%, #180808 55%, #080404 100%);
 }
 
 #entry[data-tone='asphalt'] {
@@ -5034,7 +5222,6 @@ button.menu-start:disabled {
 }
 
 /* Klávesnice: šipky / Enter — viditelný focus */
-.gta-tile:focus-visible,
 .home-chip:focus-visible,
 .track-card:focus-visible,
 .btn-ghost:focus-visible,
@@ -5048,9 +5235,9 @@ summary:focus-visible {
   outline-offset: 3px;
 }
 
+.gta-tile:focus,
 .gta-tile:focus-visible {
-  border-color: color-mix(in srgb, var(--menu-accent, #c4a574) 70%, transparent);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 18px 40px rgba(0, 0, 0, 0.4);
+  outline: none;
 }
 
 .gta-tile:disabled {
@@ -5314,14 +5501,15 @@ summary:focus-visible {
 @media (orientation: landscape) and (max-height: 520px) {
   .gta-home {
     --gta-shell-h: min(94vh, calc(100dvh - 40px));
-    --gta-pad-y: 16px;
+    --gta-pad-y: 10px;
     --gta-pad-x: 18px;
-    --gta-pad-b: 12px;
-    --gta-hero-mb: 12px;
-    --gta-footer-h: 64px;
+    --gta-pad-b: 8px;
+    --gta-hero-mb: 6px;
+    --gta-hero-h: 64px;
+    --gta-footer-h: 52px;
     --gta-tile-row1: minmax(0, 1fr);
     --gta-tile-row2: minmax(0, 0.55fr);
-    --gta-tiles-gap: 10px;
+    --gta-tiles-gap: 8px;
   }
 
   .gta-home .gta-tile-hero {
@@ -5338,43 +5526,6 @@ summary:focus-visible {
   }
 }
 
-/*
- * Jen telefon landscape (úzký viewport): fr grid → tenký pás.
- * PC (široké okno) sem nepadá i při nízké výšce.
- */
-@media (orientation: landscape) and (max-width: 900px) and (max-height: 520px) {
-  .gta-home {
-    --gta-pad-y: 12px;
-    --gta-pad-x: 16px;
-    --gta-pad-b: 10px;
-    --gta-hero-mb: 8px;
-    --gta-footer-h: 56px;
-  }
-
-  .gta-home > .gta-tiles {
-    display: flex;
-    flex-direction: column;
-    gap: var(--gta-tiles-gap);
-    overflow-x: hidden;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
-    padding-bottom: 8px;
-  }
-
-  .gta-home > .gta-tiles .gta-tile,
-  .gta-home > .gta-tiles .gta-tile-hero,
-  .gta-home > .gta-tiles .gta-tile-setup {
-    flex: 0 0 auto;
-    min-height: 76px;
-    height: auto;
-  }
-
-  .gta-home > .gta-tiles .gta-tile-hero {
-    min-height: 100px;
-  }
-}
 
 .menu-header {
   text-align: center;
@@ -5981,6 +6132,31 @@ summary:focus-visible {
   position: relative;
   z-index: 1;
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
+}
+
+.track-card-photo[data-warcraft-pack='warcraft'] {
+  border-color: rgba(224, 184, 74, 0.55) !important;
+  background:
+    linear-gradient(180deg, rgba(20, 12, 6, 0.12), rgba(12, 8, 4, 0.55)),
+    var(--card-photo) center / cover no-repeat !important;
+}
+
+.track-card-photo[data-warcraft-pack='alliance'] {
+  border-color: rgba(126, 182, 255, 0.6) !important;
+  background:
+    linear-gradient(180deg, rgba(8, 20, 48, 0.1), rgba(8, 16, 36, 0.5)),
+    var(--card-photo) center / cover no-repeat !important;
+}
+
+.track-card-photo[data-warcraft-pack='horde'] {
+  border-color: rgba(226, 59, 47, 0.65) !important;
+  background:
+    linear-gradient(180deg, rgba(40, 6, 6, 0.12), rgba(16, 4, 4, 0.55)),
+    var(--card-photo) center / cover no-repeat !important;
+}
+
+.track-card-photo[data-warcraft-pack].active {
+  box-shadow: 0 0 0 1px rgba(224, 184, 74, 0.45), 0 8px 28px rgba(0, 0, 0, 0.28);
 }
 
 .track-card-photo.active {

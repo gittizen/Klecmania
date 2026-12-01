@@ -8,6 +8,7 @@ import {
 import { brandLockupHtml } from './Brand'
 import { GAME_VERSION_SHORT } from './GameVersion'
 import { assetUrl } from './assetUrl'
+import { loadAtmosphereSettings, menuArtForTone } from '../render/AtmosphereSettings'
 
 /** Úvodní obrazovka — libovolná klávesa / tap → menu. */
 export class Entry {
@@ -39,11 +40,11 @@ export class Entry {
     this.startWatermarkRotation()
     this.unbind()
     this.keyHandler = (e) => {
-      if ((e.target as HTMLElement | null)?.closest?.('.lang-toggle')) return
+      if ((e.target as HTMLElement | null)?.closest?.('.lang-toggle, .patch-note')) return
       this.enter()
     }
     this.pointerHandler = (e) => {
-      if ((e.target as HTMLElement | null)?.closest?.('.lang-toggle')) return
+      if ((e.target as HTMLElement | null)?.closest?.('.lang-toggle, .patch-note')) return
       this.enter()
     }
     window.addEventListener('keydown', this.keyHandler)
@@ -58,12 +59,35 @@ export class Entry {
   }
 
   private render(): void {
+    const atm = loadAtmosphereSettings()
+    const bg =
+      atm.tone === 'moss'
+        ? menuArtForTone(atm.tone, atm.calendarPack, atm.warcraftPack).bg
+        : `${assetUrl('menu/bg-cesko.jpg')}?v=vesnice`
     const def = TRACKS.find((t) => t.id === this.currentTrackId) ?? pickWatermarkTrack()
     this.root.innerHTML = `
-      <img class="entry-bg" src="${assetUrl('menu/bg-cesko.jpg')}?v=vesnice" alt="" decoding="async" />
+      <img class="entry-bg" src="${bg}" alt="" decoding="async" />
       <div class="entry-bg-shade" aria-hidden="true"></div>
       ${trackWatermarkHtml(def)}
       ${langToggleHtml()}
+      <div class="patch-note">
+        <button type="button" class="patch-note-btn" aria-describedby="patch-note-pop">?</button>
+        <div class="patch-note-pop" id="patch-note-pop" role="tooltip">
+          <p class="patch-note-date">${t('entry.patchDate')}</p>
+          <p class="patch-note-title">${t('entry.patchTitle')}</p>
+          <ul class="patch-note-list">
+            <li>${t('entry.patch1')}</li>
+            <li>${t('entry.patch2')}</li>
+            <li>${t('entry.patch3')}</li>
+            <li>${t('entry.patch4')}</li>
+            <li>${t('entry.patch5')}</li>
+            <li>${t('entry.patch6')}</li>
+            <li>${t('entry.patch7')}</li>
+          </ul>
+          <p class="patch-note-future">${t('entry.patchFuture')}</p>
+          <p class="patch-note-prefer">${t('entry.patchPrefer')}</p>
+        </div>
+      </div>
       <div class="entry-shell">
         ${brandLockupHtml({ size: 'entry' })}
         <p class="entry-version">v${GAME_VERSION_SHORT}</p>

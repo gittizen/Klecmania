@@ -2,37 +2,15 @@ import { GAME_STORAGE_NS } from '../input/KeyBindings'
 
 const STORAGE_KEY = `${GAME_STORAGE_NS}.playerName`
 
-const HANDLES = [
-  'Jezdec',
-  'Havran',
-  'Komár',
-  'Drak',
-  'Tygr',
-  'Vlk',
-  'Sokol',
-  'Blesk',
-  'Asfalt',
-  'Motor',
-  'Serpent',
-  'Plácek',
-  'Klecák',
-  'Nord',
-  'Stratos',
-]
+/** Jedno výchozí jméno pro všechny. Vlastní se uloží až po OK. */
+export const DEFAULT_PLAYER_NAME = 'Jezdec'
 
-function randomToken(len = 3): string {
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-  let out = ''
-  for (let i = 0; i < len; i++) {
-    out += alphabet[(Math.random() * alphabet.length) | 0]!
-  }
-  return out
-}
+/** Staré losování (Havran_K7Q, „Černý Havran ZEZ“) se vrátí na výchozí. */
+const AUTO_ROLLED_NAME =
+  /^(Jezdec|Havran|Komár|Drak|Tygr|Vlk|Sokol|Blesk|Asfalt|Motor|Serpent|Plácek|Klecák|Nord|Stratos)_[A-Z2-9]{3}$| [A-Z0-9]{3}$/
 
-/** Náhodné jméno pro nového hráče (žebříček / lobby). */
 export function generatePlayerName(): string {
-  const handle = HANDLES[(Math.random() * HANDLES.length) | 0]!
-  return `${handle}_${randomToken()}`.slice(0, 18)
+  return DEFAULT_PLAYER_NAME
 }
 
 export function loadPlayerName(): string | null {
@@ -57,9 +35,9 @@ export function savePlayerName(name: string): string {
   return finalName
 }
 
-/** Načti uložené jméno, nebo vygeneruj a ulož nové. */
+/** Uložené jméno, nebo jedno výchozí. Losování není. */
 export function loadOrCreatePlayerName(): string {
   const existing = loadPlayerName()
-  if (existing) return existing
-  return savePlayerName(generatePlayerName())
+  if (existing && !AUTO_ROLLED_NAME.test(existing)) return existing
+  return savePlayerName(DEFAULT_PLAYER_NAME)
 }

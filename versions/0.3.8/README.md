@@ -1,10 +1,6 @@
-# 0.8 — race setup + šampionát *(současná produkce)*
+# 0.3.8 — race setup + šampionát
 
-**Oproti 0.7:** Domů → Závod setup, šampionát (koupě → kvalifikace → liga/série), nesmrtelnost s 👻, cloud žebříček, světlejší Klecany, Volvo V70 dlaždice. Update: FS polish, Do Klecánek default, raketové AI.
-
-## Hrát
-- Netlify produkce: https://klecmania.netlify.app/
-- GitHub Pages archiv: https://gittizen.github.io/vertex-gp/0.8/
+Dřív označené jako 0.8. Patří před veřejnou 0.4. Oproti 0.3.7: Domů → Závod setup, šampionát (koupě → kvalifikace → liga/série), nesmrtelnost s 👻, cloud žebříček, světlejší Klecany, Volvo V70 dlaždice. Update: FS polish, Do Klecánek default, raketové AI.
 
 ## Co je nového
 - Domů: **Závod** nahoře → Žebříček | Nastavení
@@ -18,6 +14,6 @@
 - Klecany světlejší; unikátní tile art; **Závod** = Volvo V70 1. gen tmavě modrá
 
 ## Tag
-- `v0.8.0`
+- `v0.8.0` (jen archiv, není to novější než 0.4)
 
 Celý příběh verzí: [../../VERSIONS.md](../../VERSIONS.md)

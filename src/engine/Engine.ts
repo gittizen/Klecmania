@@ -42,12 +42,15 @@ export class Engine {
     if (this.running) return
     this.running = true
     this.lastTime = performance.now()
+    // Obnova obrazovky: 60, 120, 144… podle displeje. Žádný strop na 60.
     const loop = (now: number) => {
       if (!this.running) return
       const dt = Math.min(0.05, (now - this.lastTime) / 1000)
       this.lastTime = now
-      this.world.tick(dt)
-      this.tickHandler?.(dt)
+      if (dt > 0) {
+        this.world.tick(dt)
+        this.tickHandler?.(dt)
+      }
       this.raf = requestAnimationFrame(loop)
     }
     this.raf = requestAnimationFrame(loop)

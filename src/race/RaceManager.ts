@@ -281,7 +281,15 @@ export class RaceManager {
     if (v.finished) return
 
     const prevT = this.lastT.get(v) ?? v.trackT
-    const t = this.track.progressAt(v.physics.x, v.physics.z, prevT)
+    let t = this.track.progressAt(v.physics.x, v.physics.z, prevT)
+    const origin = v.jumpOriginT()
+    if (
+      origin !== null &&
+      (v.isRampAirborne() || t !== prevT) &&
+      this.track.progressSkipsCheckpoint(origin, t)
+    ) {
+      t = prevT
+    }
     v.trackT = t
     this.lastT.set(v, t)
 

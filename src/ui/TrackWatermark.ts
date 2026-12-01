@@ -1,10 +1,13 @@
+import { t } from '../i18n/i18n'
+import { loadAtmosphereSettings } from '../render/AtmosphereSettings'
 import { TRACKS, type TrackDef } from '../track/TrackDefs'
 
 /** Náhodná trať jako watermark — vyloučí zadaná id (typicky 2 předchozí). */
 export function pickWatermarkTrack(excludeIds: string[] = []): TrackDef {
   const exclude = new Set(excludeIds)
-  let pool = TRACKS.filter((t) => !exclude.has(t.id))
-  if (pool.length === 0) pool = [...TRACKS]
+  const warcraft = loadAtmosphereSettings().tone === 'moss'
+  let pool = TRACKS.filter((t) => !exclude.has(t.id) && (warcraft || !t.warcraftOnly))
+  if (pool.length === 0) pool = TRACKS.filter((t) => !t.warcraftOnly)
   return pool[Math.floor(Math.random() * pool.length)]!
 }
 
@@ -62,9 +65,15 @@ function watermarkLayerHtml(def: TrackDef): string {
       <svg class="track-watermark-svg" viewBox="${geom.viewBox}" preserveAspectRatio="xMidYMid meet">
         <path class="track-watermark-path" d="${geom.d}" />
       </svg>
-      <p class="track-watermark-label">${escapeXml(def.name)}</p>
+      <p class="track-watermark-label">${escapeXml(watermarkName(def))}</p>
     </div>
   `
+}
+
+function watermarkName(def: TrackDef): string {
+  const key = `track.${def.id}.name`
+  const named = t(key)
+  return named === key ? def.name : named
 }
 
 function hexCss(n: number): string {

@@ -160,8 +160,8 @@ export class AiDriver {
 
     const wrap = (u: number) => (loop ? ((u % 1) + 1) % 1 : Math.min(0.999, u))
     const cornerNow = cornerFactor(track, t, loop)
-    const cornerMid = cornerFactor(track, wrap(t + 0.035), loop)
-    const cornerFar = cornerFactor(track, wrap(t + 0.07), loop)
+    const cornerMid = cornerFactor(track, wrap(t + lookFrac(track, 0.035, 28)), loop)
+    const cornerFar = cornerFactor(track, wrap(t + lookFrac(track, 0.07, 55)), loop)
     // Brzdění do zatáčky — výhled ano; náklon bere spíš „teď + těsně za“
     const corner = Math.max(cornerNow, cornerMid * 0.9, cornerFar * 0.7)
     if (corner > 0.12) this.leanHoldSec = Math.min(LEAN_RAMP_SEC, this.leanHoldSec + dt)
@@ -213,9 +213,9 @@ export class AiDriver {
     // Nižší forma = víc brzdí do zatáčky (chyby / opatrnost).
     const sharp = Math.max(0, corner - 0.16)
     const cornerSlow =
-      (1 - corner * (0.4 + (1 - form) * 0.14) - sharp * 0.45) * (0.94 + 0.06 * leanRamp)
+      (1 - corner * (0.4 + (1 - form) * 0.14) - sharp * 0.225) * (0.94 + 0.06 * leanRamp)
     const launchFrac = Math.min(1, startFrac + (1 - startFrac) * launchEase)
-    const cornerFloor = sharp > 0 ? 0.26 : 0.38
+    const cornerFloor = sharp > 0 ? 0.32 : 0.38
     let target = Math.min(hardCap, cruise * launchFrac) * Math.max(cornerFloor, cornerSlow)
 
     // Ideální tempo (okamžitý cruise) vs reálný target → dluh vzdálenosti
@@ -258,7 +258,7 @@ export class AiDriver {
     vehicle.physics.speed = outPace
 
     // Náklon: teď + krátký výhled, silný výjezd (hold za apexem)
-    const cornerExit = cornerFactor(track, wrap(t - 0.028), loop)
+    const cornerExit = cornerFactor(track, wrap(t - lookFrac(track, 0.028, 22)), loop)
     const leanCorner = Math.max(cornerNow * 1.05, cornerMid * 0.55, cornerExit * 0.85)
     const turn = turnSign(track, t, loop)
     const bike = vehicle.wantsBikeLean()
@@ -405,12 +405,19 @@ function nearFrac(t: number, center: number, half: number): boolean {
   return d <= half
 }
 
+function lookFrac(track: Track, fraction: number, maxMeters: number): number {
+  return Math.min(fraction, maxMeters / Math.max(1, track.length))
+}
+
 function cornerFactor(track: Track, t: number, loop: boolean): number {
   const wrap = (u: number) => (loop ? ((u % 1) + 1) % 1 : Math.min(0.999, u))
+  const near = lookFrac(track, 0.03, 18)
+  const mid = lookFrac(track, 0.06, 36)
+  const far = lookFrac(track, 0.1, 70)
   const a = track.sample(t)
-  const b = track.sample(wrap(t + 0.03))
-  const c = track.sample(wrap(t + 0.06))
-  const d = track.sample(wrap(t + 0.1))
+  const b = track.sample(wrap(t + near))
+  const c = track.sample(wrap(t + mid))
+  const d = track.sample(wrap(t + far))
   const d1 = a.tangent.dot(b.tangent)
   const d2 = b.tangent.dot(c.tangent)
   const d3 = c.tangent.dot(d.tangent)
@@ -420,8 +427,8 @@ function cornerFactor(track: Track, t: number, loop: boolean): number {
 function turnSign(track: Track, t: number, loop: boolean): number {
   const wrap = (u: number) =>
     loop ? ((u % 1) + 1) % 1 : Math.max(0, Math.min(0.999, u))
-  const behind = track.sample(wrap(t - 0.01))
-  const ahead = track.sample(wrap(t + 0.012))
+  const behind = track.sample(wrap(t - lookFrac(track, 0.01, 8)))
+  const ahead = track.sample(wrap(t + lookFrac(track, 0.012, 10)))
   const cross = behind.tangent.x * ahead.tangent.z - behind.tangent.z * ahead.tangent.x
   return Math.sign(cross) || 0
 }

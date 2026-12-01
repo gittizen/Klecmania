@@ -12,6 +12,8 @@ Play **0.4**: https://gittizen.github.io/vertex-gp/0.4/ · Netlify: https://klec
 
 Local notes under `versions/` stay in the repo. Public hub ships **0.1 → 0.2 → 0.3 → 0.4**.
 
+Steps that used to be labeled 0.4–0.8 sit in `versions/0.3.4` … `versions/0.3.8`, so they stay before 0.4.
+
 ## 0.1 — Vertex GP
 
 Tracks as data, vehicles + tuning, AI difficulties, WebSocket multiplayer.

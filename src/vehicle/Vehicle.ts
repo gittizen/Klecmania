@@ -108,6 +108,9 @@ export class Vehicle {
   private rampHoldForTrick = false
   private rampVy = 0
   private rampCd = 0
+  /** Místo odrazu — nedoletěný skok se sem vrací, ne dopředu za checkpoint. */
+  private jumpFrom: { x: number; z: number; t: number; heading: number } | null = null
+  private jumpLanded = false
   /** Race: držení volantu → až +10 % řízení (začátek stejný). */
   private steerHoldRace = 0
   private fsPopScale = 1
@@ -309,6 +312,8 @@ export class Vehicle {
     this.rampHoldForTrick = false
     this.rampVy = 0
     this.rampCd = 0
+    this.jumpFrom = null
+    this.jumpLanded = false
     this.wasAirborne = false
     this.steerHoldRace = 0
     this.syncTurboVisual(0)
@@ -455,8 +460,16 @@ export class Vehicle {
     const rawZ = this.physics.z
     const flying = !track.def.sandbox && (this.rampAirborne || this.airY > 0.4)
     const hit = track.constrain(rawX, rawZ, this.trackT)
-    if (flying) {
-      this.trackT = hit.t
+    const rejectedJump = this.rejectShortJump(track, hit, rawX, rawZ)
+    if (rejectedJump) {
+      this.wasAirborne = false
+    } else if (flying) {
+      if (
+        !this.jumpFrom ||
+        !track.progressSkipsCheckpoint(this.jumpFrom.t, hit.t)
+      ) {
+        this.trackT = hit.t
+      }
     } else if (this.wasAirborne && hit.hit && !this.immortal) {
       const shove = Math.hypot(hit.x - rawX, hit.z - rawZ)
       this.trackT = hit.t
@@ -476,14 +489,14 @@ export class Vehicle {
     if (this.bounceCd > 0) this.bounceCd = Math.max(0, this.bounceCd - dt)
     // FS trik × zeď: pád i ve vzduchu / na rampě (airY z animace dřív blokoval kill → blbá orientace).
     const dieOnTrick = this.isBoardKind() && this.trick !== 'none'
-    if (!flying && hit.hit && this.bounceCd <= 0 && dieOnTrick) {
+    if (!rejectedJump && !flying && hit.hit && this.bounceCd <= 0 && dieOnTrick) {
       if (this.immortal) {
         this.abortFreestyleTrick()
         this.resolveEdgeContact(hit.nx, hit.nz)
       } else {
         this.beginFall(false)
       }
-    } else if (hit.hit && this.bounceCd <= 0 && this.airY < 0.2 && !this.rampAirborne) {
+    } else if (!rejectedJump && hit.hit && this.bounceCd <= 0 && this.airY < 0.2 && !this.rampAirborne) {
       const absSpd = Math.abs(this.physics.speed)
       const speedKmh = absSpd * 3.6
       // Cruise max bez boostu — boost nesmí „odemknout“ pád u pomalých vozů.
@@ -541,13 +554,56 @@ export class Vehicle {
     this.rampAirborne = false
     this.rampHoldForTrick = false
     this.rampVy = 0
+    this.jumpFrom = null
+    this.jumpLanded = false
     this.pushAmount = 0
     this.wheelie = false
     this.setRiderVisible(false)
     if (formulaCrash) this.mesh.visible = false
   }
 
-  /** Rampa na Plácku — skok pro všechny. FS board padá jen při nárazu během triku. */
+  airLift(): number {
+    return this.airY
+  }
+
+  isRampAirborne(): boolean {
+    return this.rampAirborne
+  }
+
+  jumpOriginT(): number | null {
+    return this.jumpFrom?.t ?? null
+  }
+
+  /**
+   * Dopad, který by hráče posunul za další checkpoint, vrátí na odraz.
+   * Doletěný skok (jsi tam, kde jsi přistál, a ne přeskočil checkpoint snapem) zůstane.
+   */
+  private rejectShortJump(
+    track: Track,
+    hit: { x: number; z: number; t: number },
+    rawX: number,
+    rawZ: number,
+  ): boolean {
+    if (!this.jumpLanded || !this.jumpFrom || track.def.sandbox) return false
+    const from = this.jumpFrom
+    this.jumpLanded = false
+    this.jumpFrom = null
+    const flown = Math.hypot(rawX - from.x, rawZ - from.z)
+    const shove = Math.hypot(hit.x - rawX, hit.z - rawZ)
+    const skips = track.progressSkipsCheckpoint(from.t, hit.t)
+    if (!skips) return false
+    if (shove < 1.6 && flown >= 14) return false
+    this.physics.x = from.x
+    this.physics.z = from.z
+    this.physics.heading = from.heading
+    this.physics.speed *= 0.4
+    this.physics.latVel = 0
+    this.trackT = from.t
+    this.airY = 0
+    return true
+  }
+
+  /** Rampa — skok pro všechny. FS board padá jen při nárazu během triku. */
   private updateRampJump(dt: number, track: Track): void {
     if (this.rampCd > 0) this.rampCd = Math.max(0, this.rampCd - dt)
 
@@ -557,6 +613,13 @@ export class Vehicle {
         const spd = Math.abs(this.physics.speed)
         if (spd >= pad.minSpeed) {
           this.rampAirborne = true
+          this.jumpFrom = {
+            x: this.physics.x,
+            z: this.physics.z,
+            t: this.trackT,
+            heading: this.physics.heading,
+          }
+          this.jumpLanded = false
           this.rampVy = Math.min(22, 5.5 + spd * pad.launch)
           this.physics.speed += pad.boost * Math.sign(this.physics.speed || 1)
           this.rampCd = 1.2
@@ -578,6 +641,7 @@ export class Vehicle {
         this.rampAirborne = false
         this.rampVy = 0
         this.rampHoldForTrick = false
+        this.jumpLanded = true
       }
     }
   }

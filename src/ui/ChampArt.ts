@@ -1,4 +1,5 @@
 import { assetUrl } from './assetUrl'
+import { loadAtmosphereSettings } from '../render/AtmosphereSettings'
 import type { DifficultyId } from '../ai/Difficulty'
 import type { MenuTone } from '../render/AtmosphereSettings'
 import type { ChampLeague } from '../race/Championship'
@@ -6,7 +7,7 @@ import type { VehicleKind } from '../track/TrackDefs'
 import type { VehicleBranch } from '../vehicle/VehicleLook'
 
 /** Cache-bust po výměně menu fotek (jinak prohlížeč drží starý JPG/WebP). */
-const ART_V = 'v16'
+const ART_V = 'v17'
 
 /**
  * Rezervace (ať se nepřekrývá quick race × šamp):
@@ -25,6 +26,54 @@ function menuArt(path: string): string {
   return `${assetUrl(toMenuWebp(path))}?${ART_V}`
 }
 
+/** Horde má vlastní lehké malby. Ostatní tóny se nemění. */
+function hordeArt(slot: string): string | null {
+  const atm = loadAtmosphereSettings()
+  if (atm.tone !== 'moss') return null
+  const pack = atm.warcraftPack
+  const file =
+    pack === 'alliance'
+      ? (
+          {
+            orgrimmar: 'stormwind',
+            riders: 'riders',
+            forge: 'forge',
+            road: 'elwynn',
+            warroom: 'warroom',
+            board: 'board',
+            thunderbluff: 'ironforge',
+            wyvern: 'gryphon',
+            gates: 'gates',
+            undercity: 'harbor',
+            cup: 'cup',
+            season: 'season',
+          } as Record<string, string>
+        )[slot]
+      : pack === 'warcraft'
+        ? (
+            {
+              orgrimmar: 'azeroth',
+              riders: 'riders',
+              forge: 'forge',
+              road: 'road',
+              warroom: 'warroom',
+              board: 'board',
+              thunderbluff: 'portal',
+              wyvern: 'dragon',
+              gates: 'gates',
+              undercity: 'karazhan',
+              cup: 'cup',
+              season: 'season',
+            } as Record<string, string>
+          )[slot]
+        : pack === 'horde'
+          ? slot
+          : undefined
+  if (!file) return null
+  const prefix = pack === 'alliance' ? 'alliance' : pack === 'warcraft' ? 'warcraft' : 'horde'
+  return menuArt(`menu/${prefix}-${file}.jpg`)
+}
+
 /** Přednačte URL (decode mimo kritickou cestu renderu). */
 export function preloadMenuArts(urls: readonly string[]): void {
   for (const url of urls) {
@@ -41,6 +90,9 @@ export function preloadMenuArts(urls: readonly string[]): void {
  * Klecany + moto → Babeta (ne sportbike s helmou).
  */
 export function champClassArt(branch: VehicleBranch, tone: MenuTone = 'klecany'): string {
+  const horde =
+    hordeArt(branch === 'moto' ? 'wyvern' : branch === 'monster' ? 'forge' : branch === 'freestyle' ? 'riders' : 'orgrimmar')
+  if (horde) return horde
   if (branch === 'moto' && tone === 'klecany') {
     return menuArt('menu/champ-tile-series-moto-klecany.jpg')
   }
@@ -57,6 +109,8 @@ export function champPitArt(kind: VehicleKind, branch: VehicleBranch): string {
  * Moto = class moto (motorka), ne street-car neon.
  */
 export function champJetArt(branch: VehicleBranch): string {
+  const horde = hordeArt('wyvern')
+  if (horde) return horde
   return menuArt(`menu/champ-tile-jet-${branch}.jpg`)
 }
 
@@ -65,6 +119,8 @@ export function champJetArt(branch: VehicleBranch): string {
  * Klecany + moto → Babeta (lokální motiv).
  */
 export function champSeriesArt(branch: VehicleBranch, tone: MenuTone = 'klecany'): string {
+  const horde = hordeArt(branch === 'monster' ? 'forge' : branch === 'moto' ? 'wyvern' : 'riders')
+  if (horde) return horde
   if (branch === 'moto' && tone === 'klecany') {
     return menuArt('menu/champ-tile-series-moto-klecany.jpg')
   }
@@ -73,16 +129,22 @@ export function champSeriesArt(branch: VehicleBranch, tone: MenuTone = 'klecany'
 
 /** Liga — velikost ceny, motiv větve (legacy / brief). */
 export function champLeagueArt(branch: VehicleBranch): string {
+  const horde = hordeArt(branch === 'moto' ? 'wyvern' : branch === 'monster' ? 'forge' : 'thunderbluff')
+  if (horde) return horde
   return menuArt(`menu/champ-tile-league-${branch}.jpg`)
 }
 
 /** Cena (baby / small / grand) — unikátní art pro výběr. */
 export function champCenaArt(league: ChampLeague): string {
+  const horde = hordeArt(league === 'grand' ? 'thunderbluff' : league === 'small' ? 'cup' : 'undercity')
+  if (horde) return horde
   return menuArt(`menu/champ-tile-cena-${league}.jpg`)
 }
 
 /** Sezóna + kalendář — sdílený art. */
 export function champSeasonArt(): string {
+  const horde = hordeArt('season')
+  if (horde) return horde
   return menuArt('menu/champ-tile-season.jpg')
 }
 
@@ -91,6 +153,8 @@ export function champSeasonArt(): string {
  * Klecany: starší board (prev), odlehčený jako ostatní tone arty.
  */
 export function champStandingsArt(tone: MenuTone = 'klecany'): string {
+  const horde = hordeArt('board')
+  if (horde) return horde
   if (tone === 'klecany') {
     return menuArt('menu/board-klecany-prev.jpg')
   }
@@ -140,6 +204,20 @@ export function champBriefArt(
   season: string
   standings: string
 } {
+  const horde = hordeArt('thunderbluff')
+  if (horde) {
+    return {
+      jet: hordeArt('wyvern')!,
+      pitFallback: hordeArt('forge')!,
+      series: hordeArt('riders')!,
+      classes: hordeArt('road')!,
+      featured: hordeArt('thunderbluff')!,
+      league: hordeArt('orgrimmar')!,
+      cup: hordeArt('cup')!,
+      season: hordeArt('season')!,
+      standings: hordeArt('board')!,
+    }
+  }
   return {
     jet: champJetArt(branch),
     pitFallback: menuArt(`menu/champ-pit-${branch}.jpg`),

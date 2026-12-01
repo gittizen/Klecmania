@@ -1,11 +1,8 @@
-# 0.5 — AI tempo, atmosféra, demo polish
+# 0.3.5 — AI tempo, atmosféra, demo polish
 
-Oproti 0.4: živější AI z dat, menu jako produkt, lidské docs.
+Dřív označené jako 0.5. Patří před veřejnou 0.4. Oproti 0.3.4: živější AI z dat, menu jako produkt, lidské docs.
 
-## Hrát
-https://gittizen.github.io/vertex-gp/0.5/
-
-## Co se změnilo oproti 0.4
+## Co se změnilo oproti 0.3.4
 - Live kalibrace AI tempa z dojetých závodů  
 - Default: každý solo závod jiní AI soupeři  
 - Kalendář atmosféry; Volvo V70 na Klecanech; HouseKit  
@@ -17,7 +14,7 @@ https://gittizen.github.io/vertex-gp/0.5/
 Celý příběh verzí: [../../VERSIONS.md](../../VERSIONS.md)
 
 ## Screenshot
-![Gameplay 0.5](./screenshot.png)
+![Gameplay 0.3.5](./screenshot.png)
 
 ## Git
-- větev / ref: `0.5` · tag `v0.5.0`
+- větev / ref: stará `0.5` · tag `v0.5.0` (jen archiv, není to novější než 0.4)

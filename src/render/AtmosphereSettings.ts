@@ -18,6 +18,9 @@ export type MenuTone =
 /** Podstyly jen pro tone = calendar. */
 export type CalendarPack = 'classic' | 'blonde' | 'redhead' | 'global'
 
+/** Mech — hrdinské sady ve stylu Warcraftu. */
+export type WarcraftPack = 'warcraft' | 'alliance' | 'horde'
+
 export type AtmosphereSettingsValues = {
   fog: FogLevel
   /** off = bez dekorací, simple = řidší, rich = maximum */
@@ -26,6 +29,8 @@ export type AtmosphereSettingsValues = {
   tone: MenuTone
   /** Jen když tone = calendar */
   calendarPack: CalendarPack
+  /** Jen když tone = moss (Mech) */
+  warcraftPack: WarcraftPack
 }
 
 const STORAGE_KEY = 'klec-gp-atmosphere'
@@ -37,11 +42,12 @@ const MENU_TONES: MenuTone[] = [
   'neon',
   'ember',
   'ice',
-  'moss',
   'asphalt',
+  'moss',
   'calendar',
 ]
 export const CALENDAR_PACKS: CalendarPack[] = ['classic', 'blonde', 'redhead', 'global']
+export const WARCRAFT_PACKS: WarcraftPack[] = ['warcraft', 'alliance', 'horde']
 
 /** Staré tóny → nový výchozí / nejbližší. */
 const TONE_MIGRATE: Record<string, MenuTone> = {
@@ -56,6 +62,7 @@ export const DEFAULT_ATMOSPHERE: AtmosphereSettingsValues = {
   light: 'normal',
   tone: 'cesko',
   calendarPack: 'classic',
+  warcraftPack: 'warcraft',
 }
 
 function migrateLight(raw: unknown): LightLevel {
@@ -71,6 +78,13 @@ function migrateTone(raw: unknown): MenuTone {
   if (MENU_TONES.includes(raw as MenuTone)) return raw as MenuTone
   if (raw in TONE_MIGRATE) return TONE_MIGRATE[raw]!
   return DEFAULT_ATMOSPHERE.tone
+}
+
+function migrateWarcraftPack(raw: unknown): WarcraftPack {
+  if (typeof raw === 'string' && WARCRAFT_PACKS.includes(raw as WarcraftPack)) {
+    return raw as WarcraftPack
+  }
+  return DEFAULT_ATMOSPHERE.warcraftPack
 }
 
 function migrateCalendarPack(raw: unknown): CalendarPack {
@@ -100,7 +114,8 @@ export function loadAtmosphereSettings(): AtmosphereSettingsValues {
     const light = migrateLight(parsed.light)
     let tone = migrateTone(parsed.tone)
     const calendarPack = migrateCalendarPack(parsed.calendarPack)
-    const next = { fog, decor, light, tone, calendarPack }
+    const warcraftPack = migrateWarcraftPack(parsed.warcraftPack)
+    const next = { fog, decor, light, tone, calendarPack, warcraftPack }
     // Jednou: názvy Klecany/Česko seděly na opačných fotkách — drž vybraný název, fotku vyměň.
     const swapFlag = 'klecgp.tone-name-swap-v1'
     try {
@@ -184,6 +199,7 @@ function calendarArtSuffix(pack: CalendarPack): string {
 export function menuArtForTone(
   tone: MenuTone,
   calendarPack: CalendarPack = DEFAULT_ATMOSPHERE.calendarPack,
+  warcraftPack: WarcraftPack = DEFAULT_ATMOSPHERE.warcraftPack,
 ): {
   bg: string
   race: string
@@ -204,7 +220,67 @@ export function menuArtForTone(
 } {
   const key = tone === 'calendar' ? calendarArtSuffix(calendarPack) : tone
   // WebP menu arty (menší decode); JPG zůstávají jako zdroj / fallback soubory.
-  const art = (p: string) => assetUrl(p.replace(/\.jpe?g$/i, '.webp'))
+  const art = (p: string) => `${assetUrl(p.replace(/\.jpe?g$/i, '.webp'))}?v=17`
+  if (tone === 'moss' && warcraftPack === 'horde') {
+    const h = (slot: string) => art(`menu/horde-${slot}.jpg`)
+    return {
+      bg: h('orgrimmar'),
+      race: h('riders'),
+      garage: h('forge'),
+      tracks: h('road'),
+      settings: h('warroom'),
+      board: h('board'),
+      championship: h('thunderbluff'),
+      jet: h('wyvern'),
+      multi: h('gates'),
+      join: h('undercity'),
+    }
+  }
+  if (tone === 'moss' && warcraftPack === 'alliance') {
+    const h = (slot: string) => art(`menu/alliance-${slot}.jpg`)
+    return {
+      bg: h('stormwind'),
+      race: h('riders'),
+      garage: h('forge'),
+      tracks: h('elwynn'),
+      settings: h('warroom'),
+      board: h('board'),
+      championship: h('ironforge'),
+      jet: h('gryphon'),
+      multi: h('gates'),
+      join: h('harbor'),
+    }
+  }
+  if (tone === 'moss' && warcraftPack === 'warcraft') {
+    const h = (slot: string) => art(`menu/warcraft-${slot}.jpg`)
+    return {
+      bg: h('azeroth'),
+      race: h('riders'),
+      garage: h('forge'),
+      tracks: h('road'),
+      settings: h('warroom'),
+      board: h('board'),
+      championship: h('portal'),
+      jet: h('dragon'),
+      multi: h('gates'),
+      join: h('karazhan'),
+    }
+  }
+  if (tone === 'moss') {
+    const shot = art(`menu/bg-warcraft-${warcraftPack}.jpg`)
+    return {
+      bg: shot,
+      race: art('menu/race-klecmania-road.jpg'),
+      garage: shot,
+      tracks: shot,
+      settings: shot,
+      board: shot,
+      championship: art('menu/champ-tile-featured.jpg'),
+      jet: art('menu/tile-jet-start.jpg'),
+      multi: art('menu/tile-multi-grid.jpg'),
+      join: art('menu/tile-join-lobby.jpg'),
+    }
+  }
   return {
     bg: art(`menu/bg-${key}.jpg`),
     // Domů → Závod: jen quick-race (šamp Jet má vlastní champ-tile-jet-*).
@@ -225,9 +301,10 @@ export function menuArtForTone(
 
 /** Aplikuje tone + light (+ calendar pack) na #menu / #entry. */
 export function applyUiAtmosphere(
-  vals: Pick<AtmosphereSettingsValues, 'tone' | 'light' | 'calendarPack'>,
+  vals: Pick<AtmosphereSettingsValues, 'tone' | 'light' | 'calendarPack' | 'warcraftPack'>,
 ): void {
-  const art = menuArtForTone(vals.tone, vals.calendarPack)
+  const art = menuArtForTone(vals.tone, vals.calendarPack, vals.warcraftPack)
+  const pack = vals.warcraftPack || DEFAULT_ATMOSPHERE.warcraftPack
   for (const id of ['menu', 'entry'] as const) {
     const el = document.getElementById(id)
     if (!el) continue
@@ -235,6 +312,8 @@ export function applyUiAtmosphere(
     el.dataset.light = vals.light
     if (vals.tone === 'calendar') el.dataset.calendarPack = vals.calendarPack
     else delete el.dataset.calendarPack
+    if (vals.tone === 'moss') el.dataset.warcraft = pack
+    else delete el.dataset.warcraft
     el.style.setProperty('--menu-photo', `url('${art.bg}')`)
   }
   document.documentElement.dataset.tone = vals.tone
@@ -244,4 +323,6 @@ export function applyUiAtmosphere(
   } else {
     delete document.documentElement.dataset.calendarPack
   }
+  if (vals.tone === 'moss') document.documentElement.dataset.warcraft = pack
+  else delete document.documentElement.dataset.warcraft
 }

@@ -12,6 +12,11 @@ import {
   shadeRoad,
 } from '../render/Materials'
 import { createSkyBackdrop } from '../render/SkyBackdrop'
+import { kalimdorZoneAt, kalimdorZoneBounds } from './KalimdorZones'
+import { easternZoneAt, easternZoneBounds } from './EasternKingdoms'
+import { pandariaZoneAt, pandariaZoneBounds } from './Pandaria'
+import { northrendZoneAt, northrendZoneBounds } from './Northrend'
+import type { StoryZone, VistaKind } from './ContinentCourse'
 import type { DecorLevel } from '../render/AtmosphereSettings'
 import type { TrackDef } from './TrackDefs'
 import { createVariedHouse } from './HouseKit'
@@ -23,7 +28,7 @@ export type TrackSample = {
   t: number
 }
 
-type LutPoint = { x: number; y: number; z: number; nx: number; nz: number; tx: number; tz: number }
+type LutPoint = { x: number; y: number; z: number; nx: number; nz: number; tx: number; tz: number; t: number }
 
 /** Obdélníková rampa / kicker — launch při průjezdu. */
 export type JumpPad = {
@@ -68,7 +73,9 @@ export class Track {
     this.aiSpeedMult = def.aiSpeedMult
     this.halfWidth = def.halfWidth
     // Bankovaný ovál: kratší LUT stačí (velký R); stage potřebuje hustší
-    this.lutN = def.loop ? ((def.bankAngleDeg ?? 0) > 0.05 ? 128 : 160) : 320
+    const continent =
+      def.id === 'kalimdor' || def.id === 'eastern' || def.id === 'pandaria' || def.id === 'northrend'
+    this.lutN = def.loop ? ((def.bankAngleDeg ?? 0) > 0.05 ? 128 : 160) : continent ? 640 : 320
     const loop = def.loop
     const pts = def.points.map(([x, z], i) => {
       const y = def.heights?.[i] ?? 0
@@ -84,6 +91,7 @@ export class Track {
     this.group.add(this.decorRoot)
     this.addWorld()
     this.addRoadsideNature()
+    this.addTrackJumps()
     this.enableWorldShadows()
     this.addSkyBody()
     this.addSkyBackdrop()
@@ -124,9 +132,10 @@ export class Track {
     // Serpentýny — vlásenky: žádná tráva/keře na asfalt (dřív „zelený plácek“)
     if (this.def.id === 'serpentiny') return
     // Námko = hustý okruh → jen kameny dál od hrany, žádné keře do zatáček
+    if (this.isContinent()) return
     const tight = this.def.id === 'klecany'
     const climb = this.def.world === 'climb' || !!this.def.heights
-    const grass = matLambert(this.def.id === 'hruby' ? 0x3a5230 : 0x3a5230)
+    const grass = matLambert(0x3a5230)
     const dry = matLambert(0x6a5a38)
     const bush = matLambert(0x2a4024)
     const rock = matLambert(0x6a6860)
@@ -281,6 +290,7 @@ export class Track {
         nz: tan.x,
         tx: tan.x,
         tz: tan.z,
+        t,
       })
     }
   }
@@ -336,6 +346,27 @@ export class Track {
     return this.halfWidth * Math.tan((deg * Math.PI) / 180)
   }
 
+  private isContinent(): boolean {
+    const id = this.def.id
+    return id === 'kalimdor' || id === 'eastern' || id === 'pandaria' || id === 'northrend'
+  }
+
+  private continentZone(t: number): StoryZone | null {
+    if (this.def.id === 'kalimdor') return kalimdorZoneAt(t)
+    if (this.def.id === 'eastern') return easternZoneAt(t)
+    if (this.def.id === 'pandaria') return pandariaZoneAt(t)
+    if (this.def.id === 'northrend') return northrendZoneAt(t)
+    return null
+  }
+
+  private continentBounds(): { zone: StoryZone; t0: number; t1: number }[] {
+    if (this.def.id === 'kalimdor') return kalimdorZoneBounds()
+    if (this.def.id === 'eastern') return easternZoneBounds()
+    if (this.def.id === 'pandaria') return pandariaZoneBounds()
+    if (this.def.id === 'northrend') return northrendZoneBounds()
+    return []
+  }
+
   private terrainYAt(x: number, z: number, roadLift = this.roadLift, groundY = -0.02): number {
     const p = this.nearestLut(x, z)
     const dist = Math.hypot(x - p.x, z - p.z)
@@ -347,6 +378,15 @@ export class Track {
       const nOut = (p.nx * p.x + p.nz * p.z) / olen
       const lat = (x - p.x) * p.nx + (z - p.z) * p.nz
       crest = p.y + roadLift + raise + nOut * lat * (raise / this.halfWidth)
+    }
+    if (this.isContinent()) {
+      const zone = this.continentZone(p.t) ?? kalimdorZoneAt(p.t)
+      const roadClear = this.halfWidth + 1.9
+      if (dist <= roadClear) return crest - 0.06
+      const reach = 110
+      const u = Math.min(1, (dist - roadClear) / reach)
+      const s = u * u * (3 - 2 * u)
+      return (crest - 0.04) * (1 - s) + (crest + zone.bed) * s
     }
     const valley = this.usesValleyTerrace()
     const forest = this.def.id === 'serpentiny'
@@ -529,17 +569,19 @@ export class Track {
       this.def.id === 'kasarny' ||
       this.def.id === 'klecanek' ||
       this.def.id === 'serpentiny'
-    const segs = city
-      ? 56
-      : heavyDecor
-        ? 64
-        : valleyLite
-          ? 68
-          : this.def.world === 'town' || this.def.loop
-            ? 72
-            : climbHeights
-              ? 80
-              : 128
+    const segs = this.isContinent()
+      ? 150
+      : city
+        ? 56
+        : heavyDecor
+          ? 64
+          : valleyLite
+            ? 68
+            : this.def.world === 'town' || this.def.loop
+              ? 72
+              : climbHeights
+                ? 80
+                : 128
     const rings = city
       ? [
           this.halfWidth + 3.4,
@@ -580,6 +622,10 @@ export class Track {
               this.halfWidth + 140,
             ]
     const cols = rings.length
+    const kalimdor = this.isContinent()
+    const blanketMat = kalimdor ? matGround(0xffffff) : mat
+    if (kalimdor && blanketMat instanceof THREE.MeshBasicMaterial) blanketMat.vertexColors = true
+    const paint = new THREE.Color()
 
     // Okruh: blanket se musí zastavit PŘED cizím asfaltem (ne rampa skrz silnici)
     const asphaltCeil = this.halfWidth + 1.25
@@ -587,6 +633,7 @@ export class Track {
       const pos: number[] = []
       const idx: number[] = []
       const uvs: number[] = []
+      const colors: number[] = []
       for (let i = 0; i <= segs; i++) {
         const t = i / segs
         const s = this.sample(Math.min(1, t))
@@ -607,6 +654,10 @@ export class Track {
           const y = this.terrainYAt(x, z, roadLift, groundY)
           pos.push(x, y, z)
           uvs.push(x * 0.04, z * 0.04)
+          if (kalimdor) {
+            paint.setHex((this.continentZone(t) ?? kalimdorZoneAt(t)).ground)
+            colors.push(paint.r, paint.g, paint.b)
+          }
         }
       }
       for (let i = 0; i < segs; i++) {
@@ -625,7 +676,10 @@ export class Track {
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
       geo.setIndex(idx)
       geo.computeVertexNormals()
-      const mesh = new THREE.Mesh(geo, mat)
+      if (kalimdor && colors.length === pos.length) {
+        geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+      }
+      const mesh = new THREE.Mesh(geo, blanketMat)
       mesh.name = 'terrainBlanket'
       mesh.receiveShadow = this.def.world !== 'rally'
       mesh.castShadow = false
@@ -642,7 +696,9 @@ export class Track {
     const banked = (this.def.bankAngleDeg ?? 0) > 0.05
     // City/loop/bank: méně segmentů = méně hitch; climb má víc kvůli výškám
     const segments =
-      this.def.world === 'city'
+      this.isContinent()
+        ? 480
+        : this.def.world === 'city'
         ? 140
         : banked
           ? 160
@@ -675,6 +731,13 @@ export class Track {
     const apron2Rpos: number[] = []
     const fillPos: number[] = []
     const roadUvs: number[] = []
+    const zoneRoad: number[] = []
+    const zoneGround: number[] = []
+    const kalimdor = this.isContinent()
+    const paintPair = (hex: number, into: number[]) => {
+      const c = new THREE.Color(hex)
+      into.push(c.r, c.g, c.b, c.r, c.g, c.b)
+    }
     let along = 0
     let prevPt: THREE.Vector3 | null = null
 
@@ -701,6 +764,11 @@ export class Track {
         yR = y - nOut * this.halfWidth * bankTan
       }
       roadPositions.push(left.x, yL, left.z, right.x, yR, right.z)
+      if (kalimdor) {
+        const zone = this.continentZone(i / segments) ?? kalimdorZoneAt(i / segments)
+        paintPair(zone.road, zoneRoad)
+        paintPair(zone.ground, zoneGround)
+      }
       if (prevPt) along += p.distanceTo(prevPt)
       prevPt = p.clone()
       const v = along * 0.085
@@ -834,7 +902,18 @@ export class Track {
     roadGeo.setAttribute('uv', new THREE.Float32BufferAttribute(roadUvs, 2))
     roadGeo.setIndex(roadIndices)
     roadGeo.computeVertexNormals()
+    if (zoneRoad.length === roadPositions.length) {
+      roadGeo.setAttribute('color', new THREE.Float32BufferAttribute(zoneRoad, 3))
+    }
     const roadMat = world === 'city' ? matCityRoad(theme.road) : matAsphalt(theme.road)
+    if (zoneRoad.length === roadPositions.length) {
+      roadMat.vertexColors = true
+      roadMat.color.set(0xffffff)
+      if (roadMat instanceof THREE.MeshStandardMaterial) {
+        roadMat.emissive.set(0x000000)
+        roadMat.emissiveIntensity = 0
+      }
+    }
     roadMat.polygonOffset = true
     roadMat.polygonOffsetFactor = -1
     roadMat.polygonOffsetUnits = -1
@@ -891,11 +970,17 @@ export class Track {
       world === 'city'
         ? matCityRoad(shadeRoad(theme.road, 0.9))
         : matAsphalt(shadeRoad(normalizeAsphaltColor(theme.road), 0.88))
-    const addStrip = (pos: number[], mat: THREE.Material, order = 0) => {
+    const addStrip = (pos: number[], mat: THREE.Material, order = 0, cols?: number[]) => {
       const geo = new THREE.BufferGeometry()
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
       geo.setIndex(roadIndices)
       geo.computeVertexNormals()
+      if (cols && cols.length === pos.length) {
+        geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3))
+        const colored = mat as THREE.MeshStandardMaterial
+        colored.vertexColors = true
+        colored.color.set(0xffffff)
+      }
       const mesh = new THREE.Mesh(geo, mat)
       mesh.renderOrder = order
       mesh.castShadow = false
@@ -903,20 +988,27 @@ export class Track {
       mesh.userData.noCastShadow = true
       this.group.add(mesh)
     }
-    addStrip(fillPos, fillMat, 0)
-    addStrip(bermLpos, bermMat, 0)
-    addStrip(bermRpos, bermMat, 0)
-    addStrip(apronLpos, bermMat, 0)
-    addStrip(apronRpos, bermMat, 0)
-    addStrip(apron2Lpos, bermMat, 0)
-    addStrip(apron2Rpos, bermMat, 0)
-    addStrip(skirtLpos, bermDark, 1)
-    addStrip(skirtRpos, bermDark, 1)
-    addStrip(shoulderLpos, shoulderMat, 1)
-    addStrip(shoulderRpos, shoulderMat, 1)
+    const groundCols = zoneGround.length === fillPos.length ? zoneGround : undefined
+    addStrip(fillPos, fillMat, 0, groundCols)
+    addStrip(bermLpos, bermMat, 0, groundCols)
+    addStrip(bermRpos, bermMat, 0, groundCols)
+    addStrip(apronLpos, bermMat, 0, groundCols)
+    addStrip(apronRpos, bermMat, 0, groundCols)
+    addStrip(apron2Lpos, bermMat, 0, groundCols)
+    addStrip(apron2Rpos, bermMat, 0, groundCols)
+    addStrip(skirtLpos, bermDark, 1, groundCols)
+    addStrip(skirtRpos, bermDark, 1, groundCols)
+    addStrip(shoulderLpos, shoulderMat, 1, groundCols)
+    addStrip(shoulderRpos, shoulderMat, 1, groundCols)
 
     const groundSize =
-      (world === 'rally' || world === 'climb') && !this.def.loop ? 2400 : world === 'town' ? 720 : 560
+      this.isContinent()
+        ? 11000
+        : (world === 'rally' || world === 'climb') && !this.def.loop
+          ? 2400
+          : world === 'town'
+            ? 720
+            : 560
     const farMat = matGround(theme.ground, { map: gMap })
     const groundSegs =
       this.usesValleyTerrace() || this.def.id === 'serpentiny' ? 32 : 48
@@ -925,6 +1017,7 @@ export class Track {
     ground.rotation.x = -Math.PI / 2
     // Níže než berm — žádný „jezero“ pod tratí / z-fight se zelenou
     ground.position.y = groundY - 0.35
+    if (this.isContinent()) ground.visible = false
     // Rally (Novostavby): stíny na obřím groundu = černá kaše
     ground.receiveShadow = world !== 'rally'
     if ((world === 'rally' || world === 'climb') && !this.def.loop) {
@@ -943,22 +1036,28 @@ export class Track {
     this.addBarrierRibbon(barrierR, theme.barrierR)
 
     const start = this.sample(0)
+    this.paintCheckers(start, 0)
+
+    if (!this.def.loop) {
+      this.paintCheckers(this.sample(1), 1)
+      this.addStageFinishGate()
+    }
+  }
+
+  /** Šachovnice napříč asfaltem — start okruhu i cíl etapy. */
+  private paintCheckers(sample: TrackSample, t: number): void {
     for (let i = -3; i <= 3; i++) {
       const stripe = new THREE.Mesh(
         new THREE.BoxGeometry(this.halfWidth / 3.5, 0.04, 1.2),
         matLambert(i % 2 === 0 ? 0xf0f0f0 : 0x151515),
       )
-      const sx = start.position.x + start.normal.x * i * (this.halfWidth / 3.5)
-      const sz = start.position.z + start.normal.z * i * (this.halfWidth / 3.5)
-      stripe.position.set(sx, this.surfaceYAt(sx, sz, 0) + 0.08, sz)
+      const sx = sample.position.x + sample.normal.x * i * (this.halfWidth / 3.5)
+      const sz = sample.position.z + sample.normal.z * i * (this.halfWidth / 3.5)
+      stripe.position.set(sx, this.surfaceYAt(sx, sz, t) + 0.08, sz)
       stripe.rotation.order = 'YXZ'
-      stripe.rotation.y = Math.atan2(start.tangent.x, start.tangent.z)
-      stripe.rotation.z = this.bankRollAt(sx, sz, 0)
+      stripe.rotation.y = Math.atan2(sample.tangent.x, sample.tangent.z)
+      stripe.rotation.z = this.bankRollAt(sx, sz, t)
       this.group.add(stripe)
-    }
-
-    if (!this.def.loop) {
-      this.addStageFinishGate()
     }
   }
 
@@ -1192,7 +1291,11 @@ export class Track {
       else if (this.def.world === 'climb') {
         if (this.def.id === 'mexiku') this.buildMexiku()
         else this.buildClimb()
-      } else if (this.def.world === 'plaza') this.buildPlaza()
+      }       else if (this.def.world === 'plaza') this.buildPlaza()
+      else if (this.def.id === 'kalimdor') this.buildKalimdor()
+      else if (this.def.id === 'eastern') this.buildEastern()
+      else if (this.def.id === 'pandaria') this.buildPandaria()
+      else if (this.def.id === 'northrend') this.buildNorthrend()
       else this.buildRally()
       if (!this.def.loop && !this.def.sandbox) this.addStageFinishLandmark()
     } finally {
@@ -1598,58 +1701,12 @@ export class Track {
 
     const rampX = 40
     const rampZ = 15
-    const rampW = 5.5
     const rampD = 8
     const rampH = 1.6
-    // Klínová rampa (vyšší na +Z)
-    const rampGeo = new THREE.BufferGeometry()
-    const hw = rampW / 2
-    const hd = rampD / 2
-    const verts = new Float32Array([
-      // top wedge face
-      -hw, 0.08, -hd, hw, 0.08, -hd, hw, rampH, hd, -hw, rampH, hd,
-    ])
-    rampGeo.setAttribute('position', new THREE.BufferAttribute(verts, 3))
-    rampGeo.setIndex([0, 1, 2, 0, 2, 3])
-    rampGeo.computeVertexNormals()
-    const kicker = new THREE.Mesh(rampGeo, matLambert(0x8a9098))
-    kicker.position.set(rampX, 0.28, rampZ)
-    this.group.add(kicker)
-    // Bočnice
-    for (const side of [-1, 1]) {
-      const sideM = new THREE.Mesh(
-        new THREE.BoxGeometry(0.25, rampH, rampD),
-        matLambert(0x6a7078),
-      )
-      sideM.position.set(rampX + side * (hw + 0.1), rampH * 0.5, rampZ)
-      this.group.add(sideM)
-    }
-    this.jumpPads.push({
-      minX: rampX - hw,
-      maxX: rampX + hw,
-      minZ: rampZ - hd,
-      maxZ: rampZ + hd,
-      launch: 0.55,
-      boost: 4.5,
-      minSpeed: 8,
-    })
+    this.placeTwoWayRamp(rampX, 0, rampZ, 0, 0, 2.5, rampD, rampH, 0.55, 4.5, 8)
 
-    // Druhá menší rampa naproti
-    const r2x = -50
-    const r2z = 25
-    const k2 = new THREE.Mesh(new THREE.BoxGeometry(4.5, 1.1, 6), matLambert(0x888890))
-    k2.position.set(r2x, 0.55, r2z)
-    k2.rotation.x = -0.28
-    this.group.add(k2)
-    this.jumpPads.push({
-      minX: r2x - 2.4,
-      maxX: r2x + 2.4,
-      minZ: r2z - 3.2,
-      maxZ: r2z + 3.2,
-      launch: 0.42,
-      boost: 3.2,
-      minSpeed: 7,
-    })
+    // Druhá menší rampa naproti — stejný oboustranný klín
+    this.placeTwoWayRamp(-50, 0, 25, 0, 0, 2.4, 6, 1.1, 0.42, 3.2, 7)
 
     // Další skokánky + street props (větší Plácek)
     const addBoxPad = (
@@ -1661,26 +1718,13 @@ export class Track {
       launch: number,
       boost: number,
       minSpeed: number,
-      tilt = -0.22,
     ) => {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), matLambert(0x8a9098))
-      mesh.position.set(x, h * 0.45, z)
-      mesh.rotation.x = tilt
-      this.group.add(mesh)
-      this.jumpPads.push({
-        minX: x - w * 0.5,
-        maxX: x + w * 0.5,
-        minZ: z - d * 0.5,
-        maxZ: z + d * 0.5,
-        launch,
-        boost,
-        minSpeed,
-      })
+      this.placeTwoWayRamp(x, 0, z, 0, 0, w, d, h, launch, boost, minSpeed)
     }
-    addBoxPad(90, -40, 5.2, 1.25, 7, 0.48, 3.8, 7)
-    addBoxPad(-95, -55, 4.8, 1.05, 6.5, 0.4, 3.1, 6.5)
-    addBoxPad(20, -70, 6, 1.45, 8, 0.52, 4.2, 8, -0.3)
-    addBoxPad(-20, 70, 5, 1.15, 6.8, 0.44, 3.4, 7)
+    addBoxPad(90, -40, 2.4, 1.25, 7, 0.48, 3.8, 7)
+    addBoxPad(-95, -55, 2.4, 1.05, 6.5, 0.4, 3.1, 6.5)
+    addBoxPad(20, -70, 2.6, 1.45, 8, 0.52, 4.2, 8)
+    addBoxPad(-20, 70, 2.4, 1.15, 6.8, 0.44, 3.4, 7)
 
     // Quarter pipe vizuál
     const qPipe = new THREE.Mesh(
@@ -1976,9 +2020,26 @@ export class Track {
    */
   private minRoadDist(x: number, z: number, refY?: number, bridgeGap = 3.2): number {
     let best = Infinity
-    for (const p of this.lut) {
-      if (refY !== undefined && Math.abs(p.y - refY) > bridgeGap) continue
-      const d = Math.hypot(x - p.x, z - p.z)
+    const n = this.lut.length
+    const loop = this.def.loop
+    for (let i = 0; i < n; i++) {
+      if (!loop && i === n - 1) break
+      const a = this.lut[i]!
+      const b = this.lut[(i + 1) % n]!
+      if (
+        refY !== undefined &&
+        Math.abs(a.y - refY) > bridgeGap &&
+        Math.abs(b.y - refY) > bridgeGap
+      ) {
+        continue
+      }
+      const abx = b.x - a.x
+      const abz = b.z - a.z
+      const len2 = abx * abx + abz * abz || 1
+      let u = ((x - a.x) * abx + (z - a.z) * abz) / len2
+      if (u < 0) u = 0
+      else if (u > 1) u = 1
+      const d = Math.hypot(x - (a.x + abx * u), z - (a.z + abz * u))
       if (d < best) best = d
     }
     return best
@@ -3088,7 +3149,454 @@ export class Track {
     return g
   }
 
-  /** Monsterstruck — bahnitá aréna, pneumatiky, rampy, reflektory. */
+  /** Kalimdor — typické siluety zóny, čtyři instanced meshe, bez stínů. */
+  private buildKalimdor(): void {
+    type Geo = 'cone' | 'ball' | 'pole' | 'gem'
+    type Stamp = {
+      geo: Geo
+      color: number
+      s: [number, number, number]
+      n: number
+      lat: number
+      /** flat = leží, tilt = mírně nakloněný kmen */
+      pose?: 'flat' | 'tilt'
+      /** Koule na vršku tyče — koruna stromu. */
+      cap?: { color: number; s: number }
+    }
+    const look: Record<string, Stamp[]> = {
+      Durotar: [
+        { geo: 'cone', color: 0x2f6a28, s: [0.7, 2.4, 0.7], n: 7, lat: 16 },
+        { geo: 'ball', color: 0x9a4030, s: [3.2, 1.7, 2.6], n: 4, lat: 36 },
+        { geo: 'cone', color: 0x6a3028, s: [2.4, 1.5, 2.4], n: 3, lat: 26 },
+      ],
+      'The Barrens': [
+        { geo: 'ball', color: 0xc4a85a, s: [6, 1.3, 5], n: 5, lat: 40 },
+        { geo: 'pole', color: 0x8a6848, s: [0.55, 5.5, 0.55], n: 6, lat: 24, cap: { color: 0x6a8a38, s: 2.4 } },
+      ],
+      Mulgore: [
+        { geo: 'cone', color: 0xc4a060, s: [2.6, 3.1, 2.6], n: 5, lat: 20 },
+        { geo: 'pole', color: 0x6a5030, s: [0.35, 3.6, 0.35], n: 5, lat: 32, cap: { color: 0x3a7a32, s: 2.2 } },
+      ],
+      'Dustwallow Marsh': [
+        { geo: 'pole', color: 0x3a3428, s: [0.22, 4.6, 0.22], n: 7, lat: 18, pose: 'tilt' },
+        { geo: 'ball', color: 0x2e3828, s: [4.2, 0.35, 3.4], n: 4, lat: 30 },
+      ],
+      'Thousand Needles': [
+        { geo: 'cone', color: 0xd0b080, s: [1.2, 18, 1.2], n: 8, lat: 34 },
+        { geo: 'ball', color: 0xc09060, s: [4, 1.2, 3.2], n: 3, lat: 55 },
+      ],
+      Tanaris: [
+        { geo: 'ball', color: 0xf0d890, s: [8, 1.8, 6.5], n: 6, lat: 36 },
+        { geo: 'cone', color: 0x3a6a30, s: [0.5, 1.7, 0.5], n: 4, lat: 16 },
+      ],
+      "Un'Goro Crater": [
+        { geo: 'ball', color: 0x2a9a40, s: [3.4, 2.5, 3.4], n: 6, lat: 22 },
+        { geo: 'gem', color: 0x40e8c0, s: [0.8, 2.4, 0.8], n: 5, lat: 16 },
+      ],
+      Silithus: [
+        { geo: 'gem', color: 0xe8d8a0, s: [1.3, 3.4, 1.3], n: 6, lat: 22 },
+        { geo: 'ball', color: 0xd0c090, s: [5.2, 2.1, 5.2], n: 4, lat: 42 },
+      ],
+      Feralas: [
+        { geo: 'cone', color: 0x1a5830, s: [2.6, 7.5, 2.6], n: 8, lat: 20 },
+        { geo: 'pole', color: 0x4a3020, s: [0.4, 5.2, 0.4], n: 6, lat: 28, cap: { color: 0x246838, s: 2.8 } },
+      ],
+      Desolace: [
+        { geo: 'pole', color: 0xd0d0c8, s: [0.16, 2.4, 1.5], n: 5, lat: 16, pose: 'flat' },
+        { geo: 'pole', color: 0x5a5850, s: [0.2, 4.2, 0.2], n: 5, lat: 24, pose: 'tilt' },
+        { geo: 'ball', color: 0x8a8880, s: [2.2, 1.1, 2], n: 3, lat: 40 },
+      ],
+      'Stonetalon Mountains': [
+        { geo: 'cone', color: 0x3a4840, s: [1.9, 6.4, 1.9], n: 7, lat: 20 },
+        { geo: 'ball', color: 0x6a6058, s: [3.6, 2.1, 3.2], n: 4, lat: 46 },
+      ],
+      Ashenvale: [
+        { geo: 'cone', color: 0x2a4038, s: [2.8, 8.2, 2.8], n: 6, lat: 22 },
+        { geo: 'cone', color: 0x4a3868, s: [1.7, 5.2, 1.7], n: 4, lat: 32 },
+      ],
+      Darkshore: [
+        { geo: 'pole', color: 0x4a4550, s: [0.75, 5.4, 0.75], n: 6, lat: 22 },
+        { geo: 'cone', color: 0x2a3840, s: [1.5, 4.2, 1.5], n: 4, lat: 34 },
+        { geo: 'ball', color: 0x2a4558, s: [6.5, 0.28, 5.2], n: 3, lat: 48 },
+      ],
+      Felwood: [
+        { geo: 'cone', color: 0x6a9a28, s: [1.9, 6.8, 1.9], n: 7, lat: 18 },
+        { geo: 'pole', color: 0x3a3020, s: [0.45, 4.2, 0.45], n: 5, lat: 30, cap: { color: 0x8aaa30, s: 2.2 } },
+      ],
+      Moonglade: [
+        { geo: 'cone', color: 0x9ad0c0, s: [1.7, 5.2, 1.7], n: 5, lat: 20 },
+        { geo: 'ball', color: 0x80e0e8, s: [3.6, 0.32, 3.6], n: 2, lat: 26 },
+      ],
+      Winterspring: [
+        { geo: 'cone', color: 0xe8eef2, s: [1.9, 6.2, 1.9], n: 7, lat: 18 },
+        { geo: 'ball', color: 0xf4f7fa, s: [2.6, 1.5, 2.3], n: 4, lat: 36 },
+      ],
+      Azshara: [
+        { geo: 'pole', color: 0x8aa8b8, s: [0.85, 6.2, 0.85], n: 6, lat: 22 },
+        { geo: 'ball', color: 0x4090b0, s: [7, 0.3, 6], n: 3, lat: 50 },
+        { geo: 'gem', color: 0xc0d0e0, s: [0.6, 1.5, 0.6], n: 3, lat: 16 },
+      ],
+    }
+    this.scatterStamps(kalimdorZoneBounds(), look)
+  }
+
+  private buildEastern(): void {
+    type Geo = 'cone' | 'ball' | 'pole' | 'gem'
+    type Stamp = {
+      geo: Geo
+      color: number
+      s: [number, number, number]
+      n: number
+      lat: number
+      pose?: 'flat' | 'tilt'
+      cap?: { color: number; s: number }
+    }
+    const tree = (trunk: number, leaf: number, n = 6): Stamp => ({
+      geo: 'pole',
+      color: trunk,
+      s: [0.4, 5.2, 0.4],
+      n,
+      lat: 22,
+      cap: { color: leaf, s: 2.4 },
+    })
+    const look: Record<string, Stamp[]> = {
+      'Elwynn Forest': [tree(0x6a5030, 0x3a8a32, 7), { geo: 'cone', color: 0x4a9a40, s: [2.2, 6, 2.2], n: 5, lat: 28 }],
+      Westfall: [
+        { geo: 'ball', color: 0xd4b070, s: [6, 1.1, 5], n: 5, lat: 34 },
+        { geo: 'cone', color: 0x8a6840, s: [2.8, 2.2, 2.8], n: 4, lat: 22 },
+      ],
+      Duskwood: [
+        { geo: 'cone', color: 0x1a2418, s: [2.4, 8, 2.4], n: 7, lat: 20 },
+        { geo: 'pole', color: 0x2a2418, s: [0.28, 5, 0.28], n: 5, lat: 26, pose: 'tilt' },
+      ],
+      'Stranglethorn Vale': [
+        { geo: 'cone', color: 0x1a5830, s: [2.8, 9, 2.8], n: 7, lat: 20 },
+        tree(0x4a3020, 0x2a7840, 5),
+      ],
+      'Redridge Mountains': [
+        { geo: 'ball', color: 0xa04838, s: [4, 2.2, 3.4], n: 5, lat: 30 },
+        { geo: 'cone', color: 0x6a4030, s: [1.4, 10, 1.4], n: 5, lat: 40 },
+      ],
+      'Burning Steppes': [
+        { geo: 'ball', color: 0x3a2418, s: [4.5, 1.8, 4], n: 5, lat: 28 },
+        { geo: 'gem', color: 0xe07030, s: [0.7, 2.2, 0.7], n: 5, lat: 16 },
+      ],
+      'Searing Gorge': [
+        { geo: 'cone', color: 0xc08050, s: [1.3, 16, 1.3], n: 7, lat: 30 },
+        { geo: 'ball', color: 0x8a5840, s: [3.5, 1.4, 3], n: 3, lat: 48 },
+      ],
+      Badlands: [
+        { geo: 'ball', color: 0xd4a868, s: [7, 1.6, 6], n: 6, lat: 32 },
+        { geo: 'cone', color: 0xa07840, s: [1.6, 4, 1.6], n: 4, lat: 18 },
+      ],
+      'Loch Modan': [
+        { geo: 'ball', color: 0x4090a8, s: [7, 0.28, 6], n: 3, lat: 46 },
+        { geo: 'pole', color: 0x8a9090, s: [0.7, 5, 0.7], n: 5, lat: 20 },
+        tree(0x5a4030, 0x3a6840, 4),
+      ],
+      'Dun Morogh': [
+        { geo: 'cone', color: 0xe8eef2, s: [2, 6.4, 2], n: 7, lat: 18 },
+        { geo: 'ball', color: 0xf4f7fa, s: [2.8, 1.4, 2.4], n: 4, lat: 36 },
+      ],
+      Wetlands: [
+        { geo: 'pole', color: 0x3a3428, s: [0.22, 4.4, 0.22], n: 6, lat: 18, pose: 'tilt' },
+        { geo: 'ball', color: 0x2e3828, s: [4.4, 0.32, 3.6], n: 4, lat: 32 },
+      ],
+      'Arathi Highlands': [
+        { geo: 'cone', color: 0x4a6840, s: [2.2, 5.5, 2.2], n: 6, lat: 22 },
+        { geo: 'ball', color: 0x8a9098, s: [3.2, 1.8, 2.8], n: 4, lat: 40 },
+      ],
+      'Hillsbrad Foothills': [tree(0x6a5030, 0x5a7840, 6), { geo: 'ball', color: 0x8a7850, s: [3, 1.2, 2.6], n: 4, lat: 34 }],
+      'Silverpine Forest': [
+        { geo: 'cone', color: 0x2a3830, s: [2, 7, 2], n: 7, lat: 18 },
+        { geo: 'pole', color: 0x3a4038, s: [0.25, 5, 0.25], n: 4, lat: 26, pose: 'tilt' },
+      ],
+      'Tirisfal Glades': [
+        { geo: 'cone', color: 0x3a4030, s: [2.2, 6, 2.2], n: 6, lat: 20 },
+        { geo: 'gem', color: 0x6aaa48, s: [0.6, 1.8, 0.6], n: 4, lat: 16 },
+      ],
+      'Alterac Mountains': [
+        { geo: 'cone', color: 0xd8e0e8, s: [1.8, 8, 1.8], n: 6, lat: 24 },
+        { geo: 'ball', color: 0xb0b8c0, s: [3.6, 2, 3], n: 4, lat: 42 },
+      ],
+      'Western Plaguelands': [
+        { geo: 'cone', color: 0x6a6840, s: [2, 5.5, 2], n: 6, lat: 20 },
+        { geo: 'pole', color: 0x4a4030, s: [0.24, 4.5, 0.24], n: 5, lat: 26, pose: 'tilt' },
+      ],
+      'Eastern Plaguelands': [
+        { geo: 'cone', color: 0x5a7050, s: [1.8, 6, 1.8], n: 6, lat: 18 },
+        { geo: 'gem', color: 0x88c070, s: [0.7, 2.4, 0.7], n: 5, lat: 16 },
+      ],
+      'The Hinterlands': [tree(0x4a3828, 0x3a8840, 7), { geo: 'cone', color: 0x2a6838, s: [2.6, 7.5, 2.6], n: 5, lat: 30 }],
+    }
+    this.scatterStamps(easternZoneBounds(), look)
+  }
+
+  private scatterStamps(
+    bounds: { zone: { name: string }; t0: number; t1: number }[],
+    look: Record<
+      string,
+      {
+        geo: 'cone' | 'ball' | 'pole' | 'gem'
+        color: number
+        s: [number, number, number]
+        n: number
+        lat: number
+        pose?: 'flat' | 'tilt'
+        cap?: { color: number; s: number }
+      }[]
+    >,
+  ): void {
+    type Geo = 'cone' | 'ball' | 'pole' | 'gem'
+    const buckets: Record<Geo, { x: number; y: number; z: number; rx: number; ry: number; rz: number; sx: number; sy: number; sz: number; color: number }[]> = {
+      cone: [],
+      ball: [],
+      pole: [],
+      gem: [],
+    }
+    for (const { zone, t0, t1 } of bounds) {
+      const stamps = look[zone.name]
+      if (!stamps) continue
+      for (const stamp of stamps) {
+        for (let i = 0; i < stamp.n; i++) {
+          const u = (i + 0.35) / stamp.n
+          const s = this.sample(t0 + u * (t1 - t0))
+          for (const side of [1, -1] as const) {
+            const jitter = side === 1 ? 0 : 0.45
+            const footprint = Math.max(stamp.s[0], stamp.s[2]) * 0.7 + 3
+            const lat =
+              this.safeLateral(s, side, footprint) + Math.min(14, stamp.lat * 0.15) + jitter * 4
+            const x = s.position.x + s.normal.x * lat * side
+            const z = s.position.z + s.normal.z * lat * side
+            const grow = 1.15
+            const radius = Math.max(stamp.s[0], stamp.s[2]) * grow * 0.5
+            if (this.minRoadDist(x, z, s.position.y) < this.halfWidth + radius + 8) continue
+            const ground = this.settleY(x, z)
+            const sy = stamp.s[1] * grow
+            const y = ground + (stamp.pose === 'flat' ? 0.8 : sy * 0.5)
+            buckets[stamp.geo].push({
+              x,
+              y,
+              z,
+              rx: stamp.pose === 'flat' ? Math.PI / 2 : stamp.pose === 'tilt' ? 0.22 : 0,
+              ry: ((i + (side === 1 ? 0 : 3)) * 0.9) % Math.PI,
+              rz: 0,
+              sx: stamp.s[0] * grow,
+              sy,
+              sz: stamp.s[2] * grow,
+              color: stamp.color,
+            })
+            if (stamp.cap && stamp.geo === 'pole') {
+              const cs = stamp.cap.s * grow
+              buckets.ball.push({
+                x,
+                y: ground + sy + cs * 0.45,
+                z,
+                rx: 0,
+                ry: 0,
+                rz: 0,
+                sx: cs,
+                sy: cs * 0.7,
+                sz: cs,
+                color: stamp.cap.color,
+              })
+            }
+          }
+        }
+      }
+    }
+    const geos: Record<Geo, THREE.BufferGeometry> = {
+      cone: new THREE.ConeGeometry(1, 1, 6),
+      ball: new THREE.SphereGeometry(1, 7, 5),
+      pole: new THREE.CylinderGeometry(1, 1, 1, 6),
+      gem: new THREE.OctahedronGeometry(1, 0),
+    }
+    const dummy = new THREE.Object3D()
+    const color = new THREE.Color()
+    for (const geo of ['cone', 'ball', 'pole', 'gem'] as const) {
+      const items = buckets[geo]
+      if (items.length === 0) continue
+      const mesh = new THREE.InstancedMesh(geos[geo], matLambert(0xffffff), items.length)
+      mesh.castShadow = false
+      mesh.receiveShadow = false
+      mesh.userData.noCastShadow = true
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i]!
+        dummy.position.set(it.x, it.y, it.z)
+        dummy.rotation.set(it.rx, it.ry, it.rz)
+        dummy.scale.set(it.sx, it.sy, it.sz)
+        dummy.updateMatrix()
+        mesh.setMatrixAt(i, dummy.matrix)
+        mesh.setColorAt(i, color.setHex(it.color))
+      }
+      mesh.instanceMatrix.needsUpdate = true
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+      this.group.add(mesh)
+    }
+    this.buildZoneVista()
+  }
+
+  private buildZoneVista(): void {
+    const bounds = this.continentBounds()
+    if (!bounds.length) return
+    const pos: number[] = []
+    const col: number[] = []
+    const idx: number[] = []
+    const push = (x: number, y: number, z: number, hex: number) => {
+      const c = new THREE.Color(hex)
+      pos.push(x, y, z)
+      col.push(c.r, c.g, c.b)
+    }
+    const silhouette = (vista: VistaKind, i: number, n: number): number => {
+      const u = i / n
+      const bell = Math.sin(u * Math.PI)
+      if (vista === 'peaks' || vista === 'ice') return bell * (0.45 + 0.55 * Math.abs(Math.sin(i * 1.7)))
+      if (vista === 'spires') return i % 3 === 0 ? bell * 1 : bell * 0.18
+      if (vista === 'mesa') return u > 0.18 && u < 0.82 ? 0.62 : bell * 0.2
+      if (vista === 'forest') return 0.28 + 0.22 * Math.abs(Math.sin(i * 2.4))
+      if (vista === 'coast') return 0.16 + 0.1 * Math.sin(i * 1.3)
+      return 0.22 + 0.18 * Math.abs(Math.sin(i * 1.1))
+    }
+    for (const { zone, t0, t1 } of bounds) {
+      for (const u of [0.28, 0.62]) {
+        const s = this.sample(t0 + (t1 - t0) * u)
+        const y0 = s.position.y
+        for (const side of [-1, 1]) {
+          if (zone.vista === 'coast' && side < 0) continue
+          const nSeg = 10
+          const base = pos.length / 3
+          const along = s.tangent
+          const lat = s.normal
+          const span = 140
+          let near = 360
+          const tall = zone.vista === 'peaks' || zone.vista === 'ice' ? 120 : zone.vista === 'spires' ? 130 : zone.vista === 'forest' ? 55 : 42
+          const clearOfRoad = (dist: number) => {
+            for (let i = 0; i <= nSeg; i++) {
+              const k = i / nSeg - 0.5
+              const px = s.position.x + along.x * k * span + lat.x * side * dist
+              const pz = s.position.z + along.z * k * span + lat.z * side * dist
+              if (this.minRoadDist(px, pz, y0) < this.halfWidth + 90) return false
+            }
+            return true
+          }
+          let guard = 0
+          while (!clearOfRoad(near) && guard < 8) {
+            near += 80
+            guard++
+          }
+          if (!clearOfRoad(near)) continue
+          for (let i = 0; i <= nSeg; i++) {
+            const k = i / nSeg - 0.5
+            const h = silhouette(zone.vista, i, nSeg) * tall
+            const ox = along.x * k * span + lat.x * side * near
+            const oz = along.z * k * span + lat.z * side * near
+            push(s.position.x + ox, y0 - 4, s.position.z + oz, zone.fog)
+            push(s.position.x + ox, y0 + h, s.position.z + oz, zone.ground)
+          }
+          for (let i = 0; i < nSeg; i++) {
+            const a = base + i * 2
+            idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2)
+          }
+        }
+      }
+    }
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
+    geo.setIndex(idx)
+    geo.computeVertexNormals()
+    const mesh = new THREE.Mesh(
+      geo,
+      new THREE.MeshLambertMaterial({ vertexColors: true, fog: true, side: THREE.DoubleSide }),
+    )
+    mesh.name = 'zoneVista'
+    mesh.userData.noCastShadow = true
+    this.group.add(mesh)
+  }
+
+  private buildPandaria(): void {
+    const tree = (trunk: number, leaf: number, n = 6) => ({
+      geo: 'pole' as const,
+      color: trunk,
+      s: [0.4, 5.2, 0.4] as [number, number, number],
+      n,
+      lat: 22,
+      cap: { color: leaf, s: 2.4 },
+    })
+    this.scatterStamps(pandariaZoneBounds(), {
+      'The Wandering Isle': [tree(0x6a5030, 0x3a9a40, 5), { geo: 'ball', color: 0x4a8a58, s: [5, 1.4, 4], n: 3, lat: 40 }],
+      'The Jade Forest': [tree(0x4a3828, 0x1a7840, 8), { geo: 'cone', color: 0x2a8848, s: [2.4, 7, 2.4], n: 5, lat: 26 }],
+      'Valley of the Four Winds': [
+        { geo: 'ball', color: 0xe0c060, s: [8, 0.7, 6], n: 5, lat: 30 },
+        { geo: 'cone', color: 0xc4a050, s: [1.2, 3.2, 1.2], n: 4, lat: 18 },
+      ],
+      'Krasarang Wilds': [
+        { geo: 'pole', color: 0x3a3428, s: [0.22, 4.2, 0.22], n: 6, lat: 16, pose: 'tilt' },
+        { geo: 'ball', color: 0x2e4038, s: [5, 0.28, 4], n: 3, lat: 40 },
+      ],
+      'The Veiled Stair': [
+        { geo: 'cone', color: 0x9aa8a0, s: [1.6, 8, 1.6], n: 5, lat: 22 },
+        { geo: 'ball', color: 0xc8d0d0, s: [3, 1.2, 2.6], n: 3, lat: 36 },
+      ],
+      'Kun-Lai Summit': [
+        { geo: 'cone', color: 0xe8eef4, s: [1.8, 9, 1.8], n: 6, lat: 24 },
+        { geo: 'ball', color: 0xf4f7fa, s: [3.2, 1.5, 2.8], n: 4, lat: 40 },
+      ],
+      'Townlong Steppes': [
+        { geo: 'ball', color: 0x8a6840, s: [4.5, 1.6, 3.2], n: 5, lat: 28 },
+        { geo: 'cone', color: 0x6a5838, s: [1.4, 3.4, 1.4], n: 4, lat: 18 },
+      ],
+      'Dread Wastes': [
+        { geo: 'gem', color: 0xc4a040, s: [0.7, 2.4, 0.7], n: 6, lat: 16 },
+        { geo: 'ball', color: 0x4a4428, s: [4, 1.2, 3.4], n: 4, lat: 30 },
+      ],
+      'Vale of Eternal Blossoms': [tree(0x6a4030, 0xe0a0b0, 6), { geo: 'cone', color: 0xd4b45a, s: [2, 5, 2], n: 4, lat: 24 }],
+    })
+  }
+
+  private buildNorthrend(): void {
+    const tree = (trunk: number, leaf: number, n = 6) => ({
+      geo: 'pole' as const,
+      color: trunk,
+      s: [0.38, 5, 0.38] as [number, number, number],
+      n,
+      lat: 20,
+      cap: { color: leaf, s: 2.2 },
+    })
+    this.scatterStamps(northrendZoneBounds(), {
+      'Borean Tundra': [
+        { geo: 'cone', color: 0xd8e8f0, s: [1.6, 4, 1.6], n: 5, lat: 26 },
+        { geo: 'ball', color: 0x90b8c8, s: [6, 0.3, 5], n: 3, lat: 42 },
+      ],
+      Dragonblight: [
+        { geo: 'ball', color: 0xc8b8a0, s: [5, 1.2, 3], n: 4, lat: 28 },
+        { geo: 'gem', color: 0xa04030, s: [0.8, 2.6, 0.8], n: 3, lat: 18 },
+      ],
+      'Grizzly Hills': [tree(0x4a3828, 0x2a4030, 7), { geo: 'cone', color: 0x3a4838, s: [2.2, 6.5, 2.2], n: 5, lat: 24 }],
+      'Howling Fjord': [
+        { geo: 'pole', color: 0x6a6058, s: [0.7, 7, 0.7], n: 5, lat: 20 },
+        { geo: 'cone', color: 0x4a5860, s: [1.8, 8, 1.8], n: 4, lat: 32 },
+      ],
+      "Zul'Drak": [
+        { geo: 'cone', color: 0x5a3038, s: [1.4, 9, 1.4], n: 6, lat: 22 },
+        { geo: 'gem', color: 0xc05048, s: [0.7, 2.2, 0.7], n: 4, lat: 16 },
+      ],
+      'Sholazar Basin': [tree(0x5a4030, 0x2a9848, 7), { geo: 'ball', color: 0x40a058, s: [4, 1.1, 3.4], n: 4, lat: 30 }],
+      'The Storm Peaks': [
+        { geo: 'cone', color: 0xe8eef4, s: [1.6, 12, 1.6], n: 6, lat: 28 },
+        { geo: 'ball', color: 0xf4f8fc, s: [3, 1.4, 2.6], n: 3, lat: 44 },
+      ],
+      'Crystalsong Forest': [
+        tree(0x6a5880, 0xc0a0e8, 6),
+        { geo: 'gem', color: 0xd0b0f0, s: [0.7, 2.8, 0.7], n: 5, lat: 16 },
+      ],
+      Icecrown: [
+        { geo: 'cone', color: 0xd8e0ea, s: [1.5, 11, 1.5], n: 6, lat: 24 },
+        { geo: 'pole', color: 0x2a3038, s: [0.5, 8, 0.5], n: 4, lat: 18 },
+      ],
+    })
+  }
+
   private buildRally(): void {
     const theme = this.def.theme
     const dirt = matLambert(theme.ground)
@@ -3269,7 +3777,7 @@ export class Track {
     // Sandbox (Plácek) — žádné checkpointy
     if (this.def.sandbox) return
     // 3× méně než dřív (okruh 7→2, etapa 13→4), vždy ≥ 2
-    const n = this.def.loop ? 2 : Math.max(2, Math.round(13 / 3))
+    const n = this.def.loop ? 2 : this.isContinent() ? 12 : Math.max(2, Math.round(13 / 3))
     for (let i = 0; i < n; i++) {
       const t = this.def.loop ? i / n : i / (n - 1)
       const s = this.sample(t)
@@ -3406,6 +3914,157 @@ export class Track {
     return (i0 + u) / Math.max(1, n - 1)
   }
 
+  /**
+   * Oboustranný klín: hřeben uprostřed, nájezd z +Z i −Z.
+   * Na okruhu sedí podélně s tratí, takže platí i pro opačný směr.
+   */
+  private addTrackJumps(): void {
+    if (this.def.sandbox) return
+    const id = this.def.id
+    if (id === 'vodochody' || id === 'serpentiny') return
+    const ts =
+      id === 'hruby'
+        ? this.straightJumpTs(4)
+        : id === 'turini'
+          ? this.spreadJumpTs(8)
+          : id === 'mexiku' || id === 'kasarny'
+            ? [0.34, 0.7]
+            : id === 'kalimdor' || id === 'eastern' || id === 'pandaria' || id === 'northrend'
+              ? this.straightJumpTs(60, 0.012)
+              : [0.22, 0.68]
+    const w = 2.5
+    const fixedSide = 1
+    for (let ji = 0; ji < ts.length; ji++) {
+      const t = ts[ji]!
+      const side =
+        id === 'kalimdor' || id === 'eastern' || id === 'pandaria' || id === 'northrend'
+          ? ji % 2 === 0
+            ? 1
+            : -1
+          : fixedSide
+      const s = this.sample(t)
+      const y = this.surfaceYAt(s.position.x, s.position.z, t)
+      const yaw = Math.atan2(s.tangent.x, s.tangent.z)
+      const roll = this.bankRollAt(s.position.x, s.position.z, t)
+      const lat = Math.max(0.6, this.halfWidth - w * 0.5 - 0.45)
+      const x = s.position.x + s.normal.x * lat * side
+      const z = s.position.z + s.normal.z * lat * side
+      this.placeTwoWayRamp(x, y, z, yaw, roll, w, 7.2, 1.15, 0.48, 3.6, 8)
+    }
+  }
+
+  /** Rovnoměrně po trati, mimo start a cíl. */
+  private spreadJumpTs(count: number): number[] {
+    const out: number[] = []
+    for (let i = 1; i <= count; i++) out.push(i / (count + 1))
+    return out
+  }
+
+  /** Nejméně zahnuté úseky, od sebe dál než minSep. */
+  private straightJumpTs(count: number, minSep = 0.14): number[] {
+    const n = this.lutN
+    const scored: { t: number; turn: number }[] = []
+    for (let i = 1; i < n - 1; i++) {
+      const a = this.lut[i - 1]!
+      const b = this.lut[i]!
+      const turn = 1 - (a.tx * b.tx + a.tz * b.tz)
+      const t = this.def.loop ? i / n : i / Math.max(1, n - 1)
+      if (t < 0.06 || t > 0.94) continue
+      scored.push({ t, turn })
+    }
+    scored.sort((p, q) => p.turn - q.turn)
+    const picked: number[] = []
+    for (const s of scored) {
+      const clear = picked.every((t) => {
+        const d = Math.abs(t - s.t)
+        const gap = this.def.loop ? Math.min(d, 1 - d) : d
+        return gap > minSep
+      })
+      if (!clear) continue
+      picked.push(s.t)
+      if (picked.length >= count) break
+    }
+    return picked.sort((a, b) => a - b)
+  }
+
+  private twoWayRampMesh(w: number, d: number, h: number): THREE.Mesh {
+    const hw = w / 2
+    const hd = d / 2
+    const y0 = 0.08
+    const geo = new THREE.BufferGeometry()
+    const verts = new Float32Array([
+      -hw, y0, -hd,
+      hw, y0, -hd,
+      hw, y0, hd,
+      -hw, y0, hd,
+      -hw, h, 0,
+      hw, h, 0,
+    ])
+    geo.setAttribute('position', new THREE.BufferAttribute(verts, 3))
+    geo.setIndex([
+      0, 1, 5, 0, 5, 4,
+      4, 5, 2, 4, 2, 3,
+      0, 4, 3,
+      1, 2, 5,
+    ])
+    geo.computeVertexNormals()
+    const mat = matLambert(0x8a9098)
+    mat.side = THREE.DoubleSide
+    return new THREE.Mesh(geo, mat)
+  }
+
+  private placeTwoWayRamp(
+    x: number,
+    y: number,
+    z: number,
+    yaw: number,
+    roll: number,
+    w: number,
+    d: number,
+    h: number,
+    launch: number,
+    boost: number,
+    minSpeed: number,
+  ): void {
+    const mesh = this.twoWayRampMesh(w, d, h)
+    mesh.position.set(x, y, z)
+    mesh.rotation.order = 'YXZ'
+    mesh.rotation.y = yaw
+    mesh.rotation.z = roll
+    this.group.add(mesh)
+    const c = Math.abs(Math.cos(yaw))
+    const s = Math.abs(Math.sin(yaw))
+    const hx = (w / 2) * c + (d / 2) * s
+    const hz = (w / 2) * s + (d / 2) * c
+    this.jumpPads.push({
+      minX: x - hx,
+      maxX: x + hx,
+      minZ: z - hz,
+      maxZ: z + hz,
+      launch,
+      boost,
+      minSpeed,
+    })
+  }
+
+  /**
+   * Skok posunul progress dopředu přes další checkpoint (floor(t × počet)).
+   * Záporný skok nebo stejný úsek nepočítá.
+   */
+  progressSkipsCheckpoint(from: number, to: number): boolean {
+    const n = this.checkpoints.length
+    if (n <= 0) return false
+    let d = to - from
+    if (this.def.loop) {
+      if (d > 0.5) d -= 1
+      if (d < -0.5) d += 1
+    }
+    if (d <= 0.012) return false
+    const fromIdx = Math.floor((((from % 1) + 1) % 1) * n)
+    const toIdx = Math.floor((from + d) * n)
+    return toIdx > fromIdx
+  }
+
   findJumpPad(x: number, z: number): JumpPad | null {
     for (const p of this.jumpPads) {
       if (x >= p.minX && x <= p.maxX && z >= p.minZ && z <= p.maxZ) return p
@@ -3453,7 +4112,7 @@ export class Track {
       : Math.max(0, Math.min(this.lutN - 1, Math.floor(t * (this.lutN - 1))))
     const p = this.lut[idx]
     const lateral = (x - p.x) * p.nx + (z - p.z) * p.nz
-    const limit = this.halfWidth + 0.55
+    const limit = this.halfWidth + (this.isContinent() ? 1.7 : 0.55)
     if (Math.abs(lateral) <= limit) return { x, z, hit: false, t, nx: 0, nz: 0 }
     const side = Math.sign(lateral) || 1
     const clamped = side * limit

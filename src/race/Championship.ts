@@ -34,7 +34,7 @@ import {
 } from './ChampEconomy'
 
 /** Tratě šampionátu — bez Plácku, pořadí jako v TRACKS. */
-export const CHAMPIONSHIP_TRACKS: string[] = TRACKS.filter((t) => !t.sandbox).map((t) => t.id)
+export const CHAMPIONSHIP_TRACKS: string[] = TRACKS.filter((t) => !t.sandbox && !t.warcraftOnly).map((t) => t.id)
 
 /** Baby 1 · Malá 3 · Velká 9 = kola na okruhu (ne počet závodů). = Cena. */
 export type ChampLeague = 'baby' | 'small' | 'grand'

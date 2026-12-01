@@ -1,3 +1,8 @@
+import { buildKalimdorCourse } from './KalimdorZones'
+import { buildEasternCourse } from './EasternKingdoms'
+import { buildPandariaCourse } from './Pandaria'
+import { buildNorthrendCourse } from './Northrend'
+
 export type VehicleKind =
   | 'moto'
   | 'harley'
@@ -67,6 +72,8 @@ export type TrackDef = {
    * Volná plocha (ne závod) — Plácek apod.
    * Hranice v metrech kolem středu (0,0).
    */
+  /** Jen ve výběru, když je zapnuté téma Warcraft (včetně Aliance a Hordy). */
+  warcraftOnly?: boolean
   sandbox?: boolean
   sandboxBounds?: { halfX: number; halfZ: number }
   /**
@@ -133,6 +140,10 @@ const TRACK_MENU_ORDER = [
   'kasarny',
   'vodochody',
   'placek',
+  'kalimdor',
+  'eastern',
+  'pandaria',
+  'northrend',
 ] as const
 
 const TRACKS_RAW: TrackDef[] = [
@@ -771,6 +782,122 @@ const TRACKS_RAW: TrackDef[] = [
       building: 0x5a5e58,
       accent: 0xc4a030,
       detail: 0x5a7048,
+    },
+  },
+  {
+    id: 'kalimdor',
+    name: 'Kalimdor',
+    blurb: 'Dlouhá etapa přes celý Kalimdor — zóny se střídají ostře',
+    halfWidth: 9.2,
+    tension: 0.2,
+    vehicle: 'enduro',
+    world: 'rally',
+    loop: false,
+    warcraftOnly: true,
+    surfaceGrip: 1,
+    aiSpeedMult: 1,
+    targetPaceMs: 330000,
+    skyBody: 'sun',
+    estTime: '5:30',
+    ...buildKalimdorCourse(),
+    theme: {
+      road: 0x9a6844,
+      ground: 0xc47a45,
+      barrierL: 0x8a5030,
+      barrierR: 0x8a5030,
+      edge: 0xe0c080,
+      sky: 0xe8a060,
+      fog: 0xd8b090,
+      building: 0xa06040,
+      accent: 0xe0b040,
+      detail: 0x6a4030,
+    },
+  },
+  {
+    id: 'eastern',
+    name: 'Východní Království',
+    blurb: 'Druhý kontinent — ostřejší zatáčky, od Elwynn až do Hinterlands',
+    halfWidth: 9.2,
+    tension: 0.2,
+    vehicle: 'enduro',
+    world: 'rally',
+    loop: false,
+    warcraftOnly: true,
+    surfaceGrip: 1,
+    aiSpeedMult: 1,
+    targetPaceMs: 337000,
+    skyBody: 'sun',
+    estTime: '5:37',
+    ...buildEasternCourse(),
+    theme: {
+      road: 0x6a7a40,
+      ground: 0x7aaa48,
+      barrierL: 0x4a5a38,
+      barrierR: 0x4a5a38,
+      edge: 0xe8e0c0,
+      sky: 0x88c8e8,
+      fog: 0xc8e0b0,
+      building: 0x8a9098,
+      accent: 0xd4b45a,
+      detail: 0x3a6840,
+    },
+  },
+  {
+    id: 'pandaria',
+    name: 'Pandaria',
+    blurb: 'Od Wandering Isle přes Jade Forest až do Vale',
+    halfWidth: 9.2,
+    tension: 0.2,
+    vehicle: 'enduro',
+    world: 'rally',
+    loop: false,
+    warcraftOnly: true,
+    surfaceGrip: 1,
+    aiSpeedMult: 1,
+    targetPaceMs: 158000,
+    skyBody: 'sun',
+    estTime: '2:38',
+    ...buildPandariaCourse(),
+    theme: {
+      road: 0x6a8a48,
+      ground: 0x7aaa50,
+      barrierL: 0x4a6840,
+      barrierR: 0x4a6840,
+      edge: 0xe8e0c0,
+      sky: 0x88c8e0,
+      fog: 0xc8e4c0,
+      building: 0x8a9090,
+      accent: 0xd4b45a,
+      detail: 0x2a6840,
+    },
+  },
+  {
+    id: 'northrend',
+    name: 'Northrend',
+    blurb: 'Od Borean Tundra po Icecrown',
+    halfWidth: 9.2,
+    tension: 0.2,
+    vehicle: 'enduro',
+    world: 'rally',
+    loop: false,
+    warcraftOnly: true,
+    surfaceGrip: 1,
+    aiSpeedMult: 1,
+    targetPaceMs: 177000,
+    skyBody: 'sun',
+    estTime: '2:57',
+    ...buildNorthrendCourse(),
+    theme: {
+      road: 0x9aa8b4,
+      ground: 0xc8d4de,
+      barrierL: 0x6a7888,
+      barrierR: 0x6a7888,
+      edge: 0xe8eef4,
+      sky: 0xc8d8e8,
+      fog: 0xe0eaf2,
+      building: 0x8a98a4,
+      accent: 0xb0c8d8,
+      detail: 0x4a6070,
     },
   },
 ]

@@ -87,6 +87,7 @@ import {
 } from '../audio/AudioSettings'
 import {
   CALENDAR_PACKS,
+  WARCRAFT_PACKS,
   DEFAULT_ATMOSPHERE,
   applyUiAtmosphere,
   decorFromIndex,
@@ -99,6 +100,7 @@ import {
   type AtmosphereSettingsValues,
   type CalendarPack,
   type MenuTone,
+  type WarcraftPack,
 } from '../render/AtmosphereSettings'
 import { brandLockupHtml } from './Brand'
 import {
@@ -368,6 +370,7 @@ export class Menu {
   private ctrlTrickKind: 'skate' | 'skates' | 'bike' = 'skate'
   /** Rozbalené podstyly kalendáře v atmosféře. */
   private calendarPackOpen = false
+  private warcraftPackOpen = false
   /** Koloběžka: pokusy o odchod (9+ = force skate). */
   private scooterLeaveAttempts = 0
   private scooterPopup: string | null = null
@@ -429,6 +432,7 @@ export class Menu {
     atmosphere?: AtmosphereSettingsValues
     visual?: import('../render/VisualSettings').VisualSettingsValues
     calendarPackOpen?: boolean
+    warcraftPackOpen?: boolean
     difficulty?: DifficultyId
     race?: RaceSettingsValues
     learn?: ReturnType<typeof loadLearnSettings>
@@ -578,7 +582,7 @@ export class Menu {
     this.screen = 'home'
     applyUiAtmosphere(this.atmosphereApi?.get() ?? DEFAULT_ATMOSPHERE)
     const atm = this.atmosphereApi?.get() ?? DEFAULT_ATMOSPHERE
-    const homeArt = menuArtForTone(atm.tone, atm.calendarPack)
+    const homeArt = menuArtForTone(atm.tone, atm.calendarPack, atm.warcraftPack)
     const brief = champBriefArt('auto', atm.tone)
     preloadMenuArts([
       homeArt.race,
@@ -621,13 +625,9 @@ export class Menu {
     } else if (career && !career.qualified) {
       // S1 draft → hub (nákup startéru). S2+: setup hotový → brief (Jet = kval).
       this.screen = career.setupComplete ? 'champBrief' : 'champHub'
-    } else if (career && career.qualified && !career.nameChosen) {
-      // S1: jméno → Cena → obtížnost. S2+: jméno už je.
+    } else if (career && career.qualified) {
+      // Rozehraná kariéra po kvalifikaci: nejdřív pokračovat / ukončit.
       this.screen = 'champPostQual'
-    } else if (career && career.qualified && !career.leagueChosen) {
-      this.screen = 'champCena'
-    } else if (career && career.qualified && !career.seriesChosen) {
-      this.screen = 'champDiff'
     } else {
       this.screen = 'champBrief'
     }
@@ -830,7 +830,7 @@ export class Menu {
         items.find((el) => el.classList.contains('gta-tile-hero')) ||
         items.find((el) => el.classList.contains('active') && el.matches('button, .track-card')) ||
         items[0]
-      prefer?.focus({ preventScroll: true })
+      prefer?.focus({ preventScroll: true, focusVisible: false } as FocusOptions)
     })
 
     window.addEventListener(
@@ -1030,6 +1030,7 @@ export class Menu {
       draft.atmosphere = { ...(this.atmosphereApi?.get() ?? DEFAULT_ATMOSPHERE) }
       draft.visual = { ...(this.visualApi?.get() ?? DEFAULT_VISUAL) }
       draft.calendarPackOpen = this.calendarPackOpen
+      draft.warcraftPackOpen = this.warcraftPackOpen
     }
     if (kind === 'difficulty') {
       draft.difficulty = this.selectedDifficulty
@@ -1060,6 +1061,7 @@ export class Menu {
     }
     if (d.visual) this.visualApi?.set(d.visual)
     if (typeof d.calendarPackOpen === 'boolean') this.calendarPackOpen = d.calendarPackOpen
+    if (typeof d.warcraftPackOpen === 'boolean') this.warcraftPackOpen = d.warcraftPackOpen
     if (d.difficulty) this.selectedDifficulty = d.difficulty
     if (d.race) this.raceApi?.set(d.race)
     if (d.learn) saveLearnSettings(d.learn)
@@ -1504,6 +1506,7 @@ export class Menu {
       })
     }
     this.disposeVehiclePreview()
+    this.clampHiddenTracks()
     const signal = this.beginUiBindings()
     const wm = this.wmHtml()
     if (this.lobby) {
@@ -1546,7 +1549,7 @@ export class Menu {
 
     if (this.screen === 'home') {
       const atmHome = this.atmosphereApi?.get() ?? DEFAULT_ATMOSPHERE
-      const art = menuArtForTone(atmHome.tone, atmHome.calendarPack)
+      const art = menuArtForTone(atmHome.tone, atmHome.calendarPack, atmHome.warcraftPack)
       this.root.innerHTML = `
         ${wm}
         ${this.muteBar()}
@@ -1597,7 +1600,7 @@ export class Menu {
 
     if (this.screen === 'raceSetup') {
       const atm = this.atmosphereApi?.get() ?? DEFAULT_ATMOSPHERE
-      const art = menuArtForTone(atm.tone, atm.calendarPack)
+      const art = menuArtForTone(atm.tone, atm.calendarPack, atm.warcraftPack)
       const trackDef = TRACKS.find((tr) => tr.id === this.selectedTrackId) ?? TRACKS[0]
       const race = this.raceApi?.get() ?? { ...DEFAULT_RACE }
       const lapsNow = clampRaceLaps(race.laps)
@@ -1791,14 +1794,14 @@ export class Menu {
           }
         </div>`
       const listHtml = onPhone
-        ? TRACKS.map((tr) => {
+        ? this.menuTracks().map((tr) => {
             const open = tr.id === this.selectedTrackId
             return `<div class="track-acc ${open ? 'open' : ''}">
               ${this.trackCard(tr)}
               ${open ? previewBlock(tr) : ''}
             </div>`
           }).join('')
-        : TRACKS.map((tr) => this.trackCard(tr)).join('')
+        : this.menuTracks().map((tr) => this.trackCard(tr)).join('')
       this.root.innerHTML = `
         ${wm}
         ${this.muteBar()}
@@ -2548,12 +2551,12 @@ export class Menu {
         <button type="button" class="btn-ghost vehicle-branch-tab ${scope === 'local' ? 'active' : ''}" data-rec-scope="local">${t('menu.recordsLocal')}</button>
         <button type="button" class="btn-ghost vehicle-branch-tab ${scope === 'world' ? 'active' : ''}" data-rec-scope="world">${t('menu.recordsWorld')}</button>
       `
-      const trackOptions = TRACKS.map((tr) => {
+      const trackOptions = this.recordTracks().map((tr) => {
         const active = filter === tr.id ? 'active' : ''
         return `<button type="button" class="track-card ${active}" data-lb="${tr.id}">${this.escape(this.trackName(tr))}</button>`
       }).join('')
       const dash = '—'
-      const blocks = TRACKS
+      const blocks = this.recordTracks()
         .map((tr) => {
           const rows = pool.filter((e) => e.trackId === tr.id)
           const best =
@@ -2825,31 +2828,41 @@ export class Menu {
         'neon',
         'ember',
         'ice',
-        'moss',
         'asphalt',
+        'moss',
         'calendar',
       ]
       const packOpen = this.calendarPackOpen && atm.tone === 'calendar'
+      const warOpen = this.warcraftPackOpen && atm.tone === 'moss'
       const lightIdx = lightIndex(atm.light)
       const fogIdx = fogIndex(atm.fog)
       const decorIdx = decorIndex(atm.decor)
       const toneCards = tones
         .map((tone) => {
           const active = tone === atm.tone ? 'active' : ''
-          const art = menuArtForTone(tone, atm.calendarPack)
-          if (tone !== 'calendar') {
-            return `<button type="button" class="track-card track-card-photo ${active}" data-tone="${tone}" style="--card-photo:url('${art.bg}')">
-              <strong>${t(`menu.atmTone.${tone}`)}</strong>
-              <span>${t(`menu.atmTone.${tone}.blurb`)}</span>
-            </button>`
-          }
-          return `<div class="tone-calendar-cell">
+          const art = menuArtForTone(tone, atm.calendarPack, atm.warcraftPack)
+          if (tone === 'calendar') {
+            return `<div class="tone-calendar-cell">
             <button type="button" class="track-card track-card-photo ${active}" data-tone="calendar" style="--card-photo:url('${art.bg}')">
               <strong>${t('menu.atmTone.calendar')}</strong>
               <span>${t(`menu.atmCalendar.${atm.calendarPack}.blurb`)}</span>
             </button>
             <button type="button" class="tone-gear ${packOpen ? 'active' : ''}" data-calendar-gear title="${t('menu.atmCalendarPacks')}" aria-expanded="${packOpen ? 'true' : 'false'}">⚙</button>
           </div>`
+          }
+          if (tone === 'moss') {
+            return `<div class="tone-calendar-cell">
+            <button type="button" class="track-card track-card-photo ${active}" data-tone="moss" data-warcraft-pack="${atm.warcraftPack}" style="--card-photo:url('${art.bg}')">
+              <strong>${t('menu.atmTone.moss')}</strong>
+              <span>${t(`menu.atmWarcraft.${atm.warcraftPack}.blurb`)}</span>
+            </button>
+            <button type="button" class="tone-gear ${warOpen ? 'active' : ''}" data-warcraft-gear title="${t('menu.atmWarcraftPacks')}" aria-expanded="${warOpen ? 'true' : 'false'}">⚙</button>
+          </div>`
+          }
+          return `<button type="button" class="track-card track-card-photo ${active}" data-tone="${tone}" style="--card-photo:url('${art.bg}')">
+              <strong>${t(`menu.atmTone.${tone}`)}</strong>
+              <span>${t(`menu.atmTone.${tone}.blurb`)}</span>
+            </button>`
         })
         .join('')
       const calendarPacksHtml = packOpen
@@ -2867,6 +2880,21 @@ export class Menu {
             </div>
           </div>`
         : ''
+      const warcraftPacksHtml = warOpen
+        ? `<div class="calendar-pack-panel" role="group" aria-label="${t('menu.atmWarcraftPacks')}">
+            <p class="tune-rules calendar-pack-hint">${t('menu.atmWarcraftPacksBlurb')}</p>
+            <div class="calendar-pack-grid">
+              ${WARCRAFT_PACKS.map((pack) => {
+                const pActive = pack === atm.warcraftPack ? 'active' : ''
+                const pArt = menuArtForTone('moss', atm.calendarPack, pack)
+                return `<button type="button" class="track-card track-card-photo calendar-pack-card ${pActive}" data-warcraft-pack="${pack}" style="--card-photo:url('${pArt.bg}')">
+                  <strong>${t(`menu.atmWarcraft.${pack}`)}</strong>
+                  <span>${t(`menu.atmWarcraft.${pack}.blurb`)}</span>
+                </button>`
+              }).join('')}
+            </div>
+          </div>`
+        : ''
       this.root.innerHTML = `
         ${wm}
         ${this.muteBar()}
@@ -2876,6 +2904,7 @@ export class Menu {
               <div class="bind-section">
                 <h3 class="bind-section-title">${t('menu.atmTone')}</h3>
                 <div class="track-grid">${toneCards}</div>
+                ${warcraftPacksHtml}
                 ${calendarPacksHtml}
               </div>
               <div class="bind-section">
@@ -3000,15 +3029,8 @@ export class Menu {
             this.champCareer = active
             this.champLeague = active.league
             this.champSeason = active.season
-            // Rozehrané / zamčené → Cena (pokračovat / zrušit). Po kvalu → Cena/Diff znovu.
-            if (active.qualified && !active.nameChosen) {
+            if (active.qualified) {
               this.screen = 'champPostQual'
-            } else if (active.qualified && !active.leagueChosen) {
-              this.screen = 'champCena'
-            } else if (active.qualified && !active.seriesChosen) {
-              this.screen = 'champDiff'
-            } else if (active.setupComplete) {
-              this.screen = 'champCena'
             } else {
               this.screen = 'champStarter'
             }
@@ -3708,17 +3730,13 @@ export class Menu {
         this.render()
         return
       }
-      if (career.setupComplete) {
-        this.screen = 'champCena'
-        this.render()
-        return
-      }
-      // Zůstává pokračovat/zrušit i když jméno už bylo zvoleno (Zpět ze jména).
       const continueGoesTo = !career.nameChosen
         ? 'champName'
         : !career.leagueChosen
           ? 'champCena'
-          : 'champDiff'
+          : !career.seriesChosen || !career.setupComplete
+            ? 'champDiff'
+            : 'champBrief'
       this.root.innerHTML = `
         ${wm}
         ${this.muteBar()}
@@ -5352,6 +5370,21 @@ export class Menu {
       <p class="tune-help track-est-pace-hint">${t('menu.estTimePaceHint')}</p>`
   }
 
+  private menuTracks(): TrackDef[] {
+    const tone = this.atmosphereApi?.get().tone
+    return tone === 'moss' ? TRACKS : TRACKS.filter((t) => !t.warcraftOnly)
+  }
+
+  private clampHiddenTracks(): void {
+    const visible = this.menuTracks()
+    const fallback = visible[0]?.id ?? TRACKS[0].id
+    if (!visible.some((t) => t.id === this.selectedTrackId)) this.selectedTrackId = fallback
+  }
+
+  private recordTracks(): TrackDef[] {
+    return TRACKS
+  }
+
   private trackName(tr: TrackDef): string {
     const key = `track.${tr.id}.name`
     const named = t(key)
@@ -5583,13 +5616,33 @@ export class Menu {
           'neon',
           'ember',
           'ice',
-          'moss',
           'asphalt',
+          'moss',
           'calendar',
         ]
         if (!ok.includes(tone)) return
         if (tone !== 'calendar') this.calendarPackOpen = false
+        if (tone !== 'moss') this.warcraftPackOpen = false
         this.atmosphereApi?.set({ tone })
+        this.render()
+      })
+    })
+    this.root.querySelector<HTMLButtonElement>('[data-warcraft-gear]')?.addEventListener('click', (e) => {
+      e.preventDefault()
+      e.stopPropagation()
+      this.audioApi?.playClick?.()
+      this.atmosphereApi?.set({ tone: 'moss' })
+      this.warcraftPackOpen = !this.warcraftPackOpen
+      this.calendarPackOpen = false
+      this.render()
+    })
+    this.root.querySelectorAll<HTMLButtonElement>('[data-warcraft-pack]').forEach((btn) => {
+      if (btn.dataset.tone) return
+      btn.addEventListener('click', () => {
+        this.audioApi?.playClick?.()
+        const pack = btn.dataset.warcraftPack as WarcraftPack
+        if (!WARCRAFT_PACKS.includes(pack)) return
+        this.atmosphereApi?.set({ tone: 'moss', warcraftPack: pack })
         this.render()
       })
     })
@@ -5599,6 +5652,7 @@ export class Menu {
       this.audioApi?.playClick?.()
       this.atmosphereApi?.set({ tone: 'calendar' })
       this.calendarPackOpen = !this.calendarPackOpen
+      this.warcraftPackOpen = false
       this.render()
     })
     this.root.querySelectorAll<HTMLButtonElement>('[data-calendar-pack]').forEach((btn) => {

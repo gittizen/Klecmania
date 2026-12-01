@@ -222,6 +222,21 @@ export class Hud {
     this.trackName = name
   }
 
+  private zoneTimer = 0
+
+  /** Jméno lokace na chvíli uprostřed — Kalimdor. Vrátí false, dokud HUD není složené. */
+  showZone(name: string): boolean {
+    const el = this.root.querySelector<HTMLElement>('[data-h="zone"]')
+    if (!el) return false
+    el.textContent = name
+    el.hidden = false
+    window.clearTimeout(this.zoneTimer)
+    this.zoneTimer = window.setTimeout(() => {
+      el.hidden = true
+    }, 2800)
+    return true
+  }
+
   setCompetition(id: CompetitionId): void {
     this.competition = id
     this.built = false
@@ -489,6 +504,7 @@ export class Hud {
         <div class="hud-split-time" data-h="splitTime">0:00.00</div>
         <div class="hud-split-gap" data-h="splitGap"></div>
       </div>
+      <div class="hud-zone" data-h="zone" hidden></div>
       <div class="hud-bottom">
         <div class="hud-radar-sign hud-radar--ok" data-h="radarPanel" title="${t('hud.kidsCaution')}">
           <div class="hud-radar-top">

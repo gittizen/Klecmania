@@ -1,5 +1,5 @@
 import type { DifficultyId } from './Difficulty'
-import type { VehicleKind } from '../track/TrackDefs'
+import { getTrackDef, type VehicleKind } from '../track/TrackDefs'
 import { speedCapMultFor } from '../vehicle/VehicleProfiles'
 import {
   DEFAULT_PLAYER_TUNING,
@@ -254,6 +254,7 @@ export function ingestFinishedRace(input: {
   if (!(input.paceMs > 500) || !(input.finishTimeMs > 500)) return null
   if (input.isStage === false && input.totalLaps < 1) return null
   if (input.vehicle === 'scooter') return null
+  if (getTrackDef(input.trackId).warcraftOnly) return null
   if (!localRateOk(input.trackId)) return null
 
   const tune = input.tuning ?? DEFAULT_PLAYER_TUNING
