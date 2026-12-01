@@ -36,7 +36,7 @@ function paceIngestPlugin(): Plugin {
 }
 
 export default defineConfig({
-  // Root host (Netlify / Cloudflare / vlastní doména). GH Pages: VITE_BASE=/vertex-gp/
+  // Root host. GitHub Pages: VITE_BASE=/Klecmania/<verze>/
   base: process.env.VITE_BASE || '/',
   server: {
     port: 5173,

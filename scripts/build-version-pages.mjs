@@ -1,6 +1,6 @@
 /**
  * Build playable static archives into ./site/
- * GH Pages base: /vertex-gp/<ver>/
+ * GH Pages base: /Klecmania/<ver>/
  * Public hub: 0.4 (current) → 0.3 → 0.2 → 0.1
  */
 import { execSync } from 'node:child_process'
@@ -18,15 +18,15 @@ const VERSIONS = [
   {
     id: '0.4',
     ref: 'HEAD',
-    base: '/vertex-gp/0.4/',
-    title: 'KlecMania',
-    blurb: 'Name, seasons, touch steering, no drift brake.',
+    base: '/Klecmania/0.4/',
+    title: 'Klecmania',
+    blurb: '3D race: jumps, Warcraft continents, seasons, touch steering. Frames follow the display.',
     current: true,
   },
   {
     id: '0.3',
     ref: '0.3',
-    base: '/vertex-gp/0.3/',
+    base: '/Klecmania/0.3/',
     title: 'KlecMania',
     blurb: 'Career, garage paints, rear-view, settings polish.',
     notesDir: '0.3',
@@ -34,7 +34,7 @@ const VERSIONS = [
   {
     id: '0.2',
     ref: '0.2',
-    base: '/vertex-gp/0.2/',
+    base: '/Klecmania/0.2/',
     title: 'Klec GP',
     blurb: 'Klecany brand, freestyle, atmospheres.',
     notesDir: '0.2',
@@ -42,7 +42,7 @@ const VERSIONS = [
   {
     id: '0.1',
     ref: '0.1',
-    base: '/vertex-gp/0.1/',
+    base: '/Klecmania/0.1/',
     title: 'Vertex GP',
     blurb: 'First engine: tracks, AI, online WS.',
     notesDir: '0.1',
@@ -99,7 +99,7 @@ function writeHub() {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>gittizen / vertex-gp</title>
+  <title>gittizen / Klecmania</title>
   <style>
     :root {
       --bg: #0d1117;
@@ -190,13 +190,12 @@ function writeHub() {
 <body>
   <main>
     <header>
-      <p class="repo"><a href="https://github.com/gittizen">gittizen</a> / <a href="https://github.com/gittizen/vertex-gp"><strong>vertex-gp</strong></a></p>
-      <h1>KlecMania</h1>
-      <p class="about">Browser racing around Klecany. Playable version archives for this repo.</p>
+      <p class="repo"><a href="https://github.com/gittizen">gittizen</a> / <a href="https://github.com/gittizen/Klecmania"><strong>Klecmania</strong></a></p>
+      <h1>Klecmania</h1>
+      <p class="about">3D browser racing around Klecany. Playable versions of this repo. Current is 0.4.</p>
       <p class="meta">
         <span>Author <a href="https://github.com/gittizen">@gittizen</a></span>
-        <span>Prod <a href="https://klecmania.netlify.app/">Netlify</a></span>
-        <span>Source <a href="https://github.com/gittizen/vertex-gp">GitHub</a></span>
+        <span>Source <a href="https://github.com/gittizen/Klecmania">GitHub</a></span>
       </p>
     </header>
     <table>

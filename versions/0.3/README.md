@@ -4,8 +4,7 @@ Career, race setup, F1 standings, WebP menu.
 
 ## Play
 
-- Netlify: https://klecmania.netlify.app/
-- Pages: https://gittizen.github.io/vertex-gp/0.3/
+- Pages: https://gittizen.github.io/Klecmania/0.3/
 
 ## Tag
 

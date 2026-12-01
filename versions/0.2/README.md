@@ -2,4 +2,4 @@
 
 Play:
 
-https://gittizen.github.io/vertex-gp/0.2/
+https://gittizen.github.io/Klecmania/0.2/

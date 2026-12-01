@@ -7,13 +7,13 @@ Zkopíruj blok níže do Cursoru / jiného agenta, pokud chceš **znovu postavit
 ---
 
 ```
-Postav prohlížečovou 2.5D semi-sim závodní hru „Klecmania“ (Česko / Klecany, 16+).
+Postav prohlížečovou 3D závodní hru „Klecmania“ (Česko / Klecany, 16+).
 
 STACK
 - Vite + TypeScript + Three.js (r180), bez Unity/Unreal.
 - Solo AI + online multiplayer přes vlastní ws server (max 4, port 8787).
 - Lokalizace CS/EN (i18n klíče).
-- Build: Netlify (base /) + GitHub Pages archivy verzí (/vertex-gp/0.x/).
+- Build: Vite base `/` na vlastním hostu. GitHub Pages archivy jsou `/Klecmania/0.1/` až `/Klecmania/0.4/`.
 
 HERNÍ CÍL
 - Pocit GTA-street / underground: čitelné tratě, punchy feedback, menu jako produkt.

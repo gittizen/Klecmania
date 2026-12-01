@@ -3,7 +3,7 @@
 Veřejná verze. Jméno, sezóny, dotykové řízení, skokánky, Warcraft a čtyři kontinenty.
 
 ## Hrát
-https://gittizen.github.io/vertex-gp/0.4/
+https://gittizen.github.io/Klecmania/0.4/
 
 ## Co je tu navíc proti 0.3
 - Jméno Jezdec, sezóny, řízení na telefonu, bez drift brzdy
