@@ -6,7 +6,7 @@
 
 | | |
 |--|--|
-| **Play 0.4** | [gittizen.github.io/Klecmania/0.4/](https://gittizen.github.io/Klecmania/0.4/) |
+| **Play 0.4** | [klecmania.netlify.app](https://klecmania.netlify.app/) · [Pages](https://gittizen.github.io/Klecmania/0.4/) |
 | **All versions** | [gittizen.github.io/Klecmania](https://gittizen.github.io/Klecmania/) |
 | **Source** | [github.com/gittizen/Klecmania](https://github.com/gittizen/Klecmania) |
 
@@ -21,9 +21,7 @@
 
 ## Stack
 
-Vite · TypeScript · Three.js · GitHub Pages (playable 0.1–0.4)
-
-[klecmania.netlify.app](https://klecmania.netlify.app/) is a separate deploy. It is not this 0.4 build.
+Vite · TypeScript · Three.js · Netlify (this 0.4) · GitHub Pages (0.1–0.4)
 
 ## Run locally
 
