@@ -11,6 +11,9 @@ import {
 } from '../freestyle/FreestyleTricks'
 import { evalTrickAnim } from '../freestyle/TrickAnim'
 import { FATAL_SPEED_KMH } from './VehicleProfiles'
+
+/** Od čelního nárazu. Větší úhel = jen škrtnutí o zeď vedle. */
+const FATAL_WALL_ANGLE_DEG = 45
 import { fsShiftBoostMult, isFsBoardKind, isRocketFsKind } from './FsKinds'
 import { fsPopMult, type PlayerTuningValues } from '../tuning/PlayerTuning'
 
@@ -515,7 +518,9 @@ export class Vehicle {
         !this.isMonsterFamily() &&
         cruiseMaxKmh >= FATAL_SPEED_KMH &&
         speedKmh > FATAL_SPEED_KMH
-      if (dieOnSpeed) {
+      // Čelně a do max úhlu. Jízda rovně podél zdi není náraz.
+      const frontal = this.wallImpactAngleDeg(hit.nx, hit.nz) <= FATAL_WALL_ANGLE_DEG
+      if (dieOnSpeed && frontal) {
         this.beginFall(this.canFormulaCrash())
       } else {
         // Grazing / jízda po kraji = měkký rail; ostrý náraz = mírnější odraz než dřív
@@ -1294,6 +1299,24 @@ export class Vehicle {
     })
   }
 
+  /** 0° = čelně do zdi, 90° = jízda podél ní. */
+  private wallImpactAngleDeg(nx: number, nz: number): number {
+    const p = this.physics
+    const nLen = Math.hypot(nx, nz) || 1
+    const nnx = nx / nLen
+    const nnz = nz / nLen
+    const fx = Math.sin(p.heading)
+    const fz = Math.cos(p.heading)
+    const rx = Math.cos(p.heading)
+    const rz = -Math.sin(p.heading)
+    const vx = fx * p.speed + rx * p.latVel
+    const vz = fz * p.speed + rz * p.latVel
+    const speed = Math.hypot(vx, vz)
+    if (speed < 1) return 90
+    const into = -(vx * nnx + vz * nnz) / speed
+    return (Math.acos(Math.max(-1, Math.min(1, into))) * 180) / Math.PI
+  }
+
   /**
    * Kontakt s krajem asfaltu.
    * Grazing = seber složku do stěny; ostrý náraz = odraz.
@@ -1496,7 +1519,7 @@ export class Vehicle {
     if (this.kind !== 'glider' && this.kind !== 'nimbus' && this.kind !== 'carpet') return
     if (this.fallen) return
     this.hoverPhase += dt
-    this.mesh.position.y += 0.58 + Math.sin(this.hoverPhase * 2.3) * 0.05
+    this.mesh.position.y += 0.62 + Math.sin(this.hoverPhase * 1.15) * 0.16
     const bend = this.lean * 0.55 + Math.sin(this.hoverPhase * 3.1) * 0.06
     this.mesh.traverse((obj) => {
       if (!(obj instanceof THREE.Group) || !obj.userData.exoticCable) return

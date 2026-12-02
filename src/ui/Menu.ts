@@ -2683,13 +2683,13 @@ export class Menu {
                   ? `FS ${top.bestFsScore || 0}`
                   : formatTime(timeMs(top))
               const label = String(index + 2)
-              return `<tr><td>${label}</td><td>${time}</td><td>${this.escape(this.vehicleLabel(top.vehicle as VehicleKind))}</td><td>${this.escape(top.player)}</td></tr>`
+              return `<div class="lb-track-summary--row lb-rank-row"><span>${label}</span><span>${time}</span><span>${this.escape(this.vehicleLabel(top.vehicle as VehicleKind))}</span><span>${this.escape(top.player)}</span></div>`
             })
             .join('')
           const open = tr.id === filter ? 'open' : ''
           return `<details class="lb-track-details" ${open}>
             <summary class="lb-track-summary lb-track-summary--row"><span>${this.escape(this.trackName(tr))}</span><span>${timeCell}</span><span>${vehCell}</span><span>${whoCell}</span></summary>
-            <table class="champ-results-table"><tbody>${lapRows}</tbody></table>
+            <div class="lb-rank-list">${lapRows}</div>
           </details>`
         })
         .join('')

@@ -1777,6 +1777,13 @@ html.portrait-blocked #app {
   width: 100%;
 }
 
+.lb-rank-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
 .lb-row {
   display: grid;
   grid-template-columns: 2em minmax(0, 1fr) auto;
