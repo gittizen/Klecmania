@@ -1763,25 +1763,32 @@ html.portrait-blocked #app {
   padding: 6px 10px;
 }
 
-@media (min-width: 900px) {
-  .lb-track-summary--row {
-    gap: 8px 18px;
-  }
-}
-
 .lb-track-summary--row {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(5.5rem, 0.7fr) minmax(0, 1fr) minmax(0, 1fr);
-  gap: 4px 10px;
+  grid-template-columns: minmax(0, 1.45fr) 6.4rem minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 14px;
+  row-gap: 4px;
   align-items: baseline;
   width: 100%;
+}
+
+.lb-track-summary > .lb-track-summary--row,
+.lb-rank-row {
+  width: 100%;
+}
+
+.lb-cell-time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .lb-rank-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  width: 100%;
 }
 
 .lb-row {
@@ -3117,9 +3124,16 @@ html.portrait-blocked #app {
 }
 
 .lb-track-summary {
+  display: block;
   cursor: pointer;
   font-size: 14px;
   list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.lb-track-summary::marker {
+  content: '';
 }
 
 .lb-track-summary::-webkit-details-marker {

@@ -3,7 +3,7 @@ import { getLocale, type Locale } from '../i18n/i18n'
 
 /** Náčelník: jeden hlas, hluboko, bez druhého mluvčího. */
 const SRC: Record<Locale, string> = {
-  cs: `${assetUrl('voice/patch-cs.wav')}?v=35`,
+  cs: `${assetUrl('voice/patch-cs.wav')}?v=36`,
   en: `${assetUrl('voice/patch-en.wav')}?v=14`,
 }
 
