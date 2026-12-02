@@ -6,8 +6,8 @@ type Dict = Record<string, string>
 
 const CS: Dict = {
   'entry.prompt': 'Stiskni libovolnou klávesu nebo se dotkni obrazovky',
-  'entry.patchDate': '1.12.2026',
-  'entry.patchTitle': '0.4.3',
+  'entry.patchDate': '2.12.2026',
+  'entry.patchTitle': '0.4.4',
   'entry.patch1': 'Etapy, okruhy a tématické tratě',
   'entry.patchHello': 'Dobrodruhu, závodníku, nebo jaké jest plémě tvé?',
   'entry.patchTale':
@@ -19,7 +19,7 @@ const CS: Dict = {
   'entry.patchScooter':
     'Pozor, šprímaři či klaune. Koloběžka ti náleží. Dej si naň ale pozor, mon. Je neposedná, stejně jako Ty, a tááák sprostá, jako malé děcko, co poprvé přišlo ze třetí třídy. Čím víc naléháš, tím víc se vzpouzí.',
   'entry.patchRide':
-    'Drž se dál od voodoo. Formule, kabriolet a rychlá motorka? No, ale když to napálíš do zdi ve 350, je po tobě. Monster, tank, kamion, buggy a humvee tě neodnesou. Ale umí být rychlí, když chceš a čas sou prachy, chápeš? Většinou je ale pohoda, klídeček. Jen se vezeš a nic nemusíš. Pomalejší stroje narazí, odrazí se a jedou dál.',
+    'Drž se dál od voodoo. Formule, kabriolet a rychlá motorka? No, ale když to napálíš do zdi ve 350, je po tobě. Monster, tank, kamion, buggy a humvee tě neodnesou. Ale umí být rychlý, když chceš a čas sou prachy, chápeš? Většinou je ale pohoda, klídeček. Jen se vezeš a nic nemusíš. Pomalejší stroje narazí, odrazí se a jedou dál.',
   'entry.patch2': 'Nové prostředí s exkluzivními zónami. Stačí přepnout atmosféru.',
   'entry.patch2.world': 'Svět — výchozí jsou Klecany',
   'entry.patch2.klecany': 'Klecany — Klecanská cesta',
@@ -1007,8 +1007,8 @@ const CS: Dict = {
 
 const EN: Dict = {
   'entry.prompt': 'Press any key or tap the screen',
-  'entry.patchDate': '1.12.2026',
-  'entry.patchTitle': '0.4.3',
+  'entry.patchDate': '2.12.2026',
+  'entry.patchTitle': '0.4.4',
   'entry.patch1': 'Stages, circuits and thematic tracks',
   'entry.patchHello': 'Adventurer, racer, or whatever kin is yours?',
   'entry.patchTale':

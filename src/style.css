@@ -1377,7 +1377,7 @@ html.portrait-blocked #app {
  */
 .menu-panel.menu-panel-dock {
   --gta-shell-w: min(1080px, 96vw);
-  --gta-shell-h: min(780px, calc(100dvh - 56px));
+  --gta-shell-h: min(780px, calc(100svh - 20px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
   --gta-pad-y: 28px;
   --gta-pad-x: 28px;
   --gta-pad-b: 16px;
@@ -1397,9 +1397,10 @@ html.portrait-blocked #app {
 #menu:has(.menu-panel-dock) {
   align-items: flex-start;
   justify-content: center;
-  padding-top: max(8px, env(safe-area-inset-top));
-  padding-bottom: max(24px, env(safe-area-inset-bottom));
+  padding-top: max(8px, env(safe-area-inset-top, 0px));
+  padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
   box-sizing: border-box;
+  overflow: hidden;
 }
 
 .menu-panel-body {
@@ -1438,7 +1439,7 @@ html.portrait-blocked #app {
 
 @media (orientation: landscape) and (max-height: 520px) {
   .menu-panel.menu-panel-dock {
-    --gta-shell-h: min(94vh, calc(100dvh - 40px));
+    --gta-shell-h: calc(100svh - 12px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
     --gta-pad-y: 16px;
     --gta-pad-x: 18px;
     --gta-pad-b: 12px;
@@ -1449,10 +1450,7 @@ html.portrait-blocked #app {
 /* Telefon na výšku: OK/Zpět nesmí spadnout pod browser chrome / home indicator */
 @media (orientation: portrait) and (max-width: 900px) {
   .menu-panel.menu-panel-dock {
-    --gta-shell-h: min(
-      780px,
-      calc(100svh - 64px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))
-    );
+    --gta-shell-h: calc(100svh - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
     --gta-pad-y: 16px;
     --gta-pad-x: 14px;
     --gta-pad-b: 8px;
@@ -1461,11 +1459,12 @@ html.portrait-blocked #app {
     max-width: 100%;
   }
 
-  #menu:has(.menu-panel-dock) {
+  #menu:has(.menu-panel-dock),
+  #menu:has(.gta-home) {
     align-items: stretch;
     justify-content: flex-start;
-    padding-top: max(6px, env(safe-area-inset-top, 0px));
-    padding-bottom: max(10px, calc(env(safe-area-inset-bottom, 0px) + 6px));
+    padding-top: max(8px, env(safe-area-inset-top, 0px));
+    padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
     padding-left: max(8px, env(safe-area-inset-left, 0px));
     padding-right: max(8px, env(safe-area-inset-right, 0px));
   }
@@ -1766,12 +1765,16 @@ html.portrait-blocked #app {
 
 @media (min-width: 900px) {
   .lb-track-summary--row {
-    display: grid;
-    grid-template-columns: minmax(0, 1.4fr) minmax(8rem, 0.7fr) minmax(0, 1fr) minmax(0, 1fr);
     gap: 8px 18px;
-    align-items: baseline;
-    width: 100%;
   }
+}
+
+.lb-track-summary--row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(5.5rem, 0.7fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 4px 10px;
+  align-items: baseline;
+  width: 100%;
 }
 
 .lb-row {
@@ -3705,9 +3708,10 @@ button.menu-start:disabled {
 #menu:has(.gta-home) {
   align-items: flex-start;
   justify-content: center;
-  padding-top: max(8px, env(safe-area-inset-top));
-  padding-bottom: max(24px, env(safe-area-inset-bottom));
+  padding-top: max(8px, env(safe-area-inset-top, 0px));
+  padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
   box-sizing: border-box;
+  overflow: hidden;
 }
 
 .menu-shell {
@@ -3732,7 +3736,7 @@ button.menu-start:disabled {
  */
 .gta-home {
   --gta-shell-w: min(1080px, 96vw);
-  --gta-shell-h: min(780px, calc(100dvh - 56px));
+  --gta-shell-h: min(780px, calc(100svh - 20px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
   --gta-pad-y: 28px;
   --gta-pad-x: 28px;
   --gta-pad-b: 16px;
@@ -5547,7 +5551,7 @@ summary:focus-visible {
 @media (orientation: portrait) and (max-width: 900px) {
   .gta-home {
     --gta-shell-w: min(100vw - 12px, 560px);
-    --gta-shell-h: min(94vh, calc(100dvh - 24px));
+    --gta-shell-h: calc(100svh - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
     --gta-pad-y: 14px;
     --gta-pad-x: 12px;
     --gta-pad-b: 10px;
@@ -5665,6 +5669,20 @@ summary:focus-visible {
   .gta-tiles-setup,
   .gta-tiles-champ-brief {
     gap: var(--gta-tiles-gap);
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1.25fr) minmax(0, 0.75fr) minmax(0, 0.75fr) minmax(0, 0.75fr);
+  }
+
+  .gta-tiles-home3 .gta-tile-hero,
+  .gta-tiles-setup .gta-tile-hero,
+  .gta-tiles-champ-brief .gta-tile-hero,
+  .gta-tiles-home3 .gta-tile-setup,
+  .gta-tiles-setup .gta-tile-setup,
+  .gta-tiles-champ-brief .gta-tile-setup {
+    grid-column: 1;
+    grid-row: auto;
+    min-height: 0;
+    height: 100%;
   }
 
   .gta-tiles-home3 .gta-tile-setup,
@@ -5674,7 +5692,22 @@ summary:focus-visible {
   }
 
   .track-card-photo {
+    min-height: 88px;
+    height: 100%;
+  }
+
+  .menu-difficulty .track-grid,
+  .choice-grid,
+  .choice-grid.cols-3,
+  .menu-audio .track-grid,
+  .tune-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .menu-difficulty .track-card,
+  .choice-grid > .bind-row {
     min-height: 72px;
+    height: 100%;
   }
 
   .track-card-photo span {
@@ -5696,7 +5729,7 @@ summary:focus-visible {
 /* Krátký landscape (vč. PC okna): jen kompaktnější tokeny, grid beze změny. */
 @media (orientation: landscape) and (max-height: 520px) {
   .gta-home {
-    --gta-shell-h: min(94vh, calc(100dvh - 40px));
+    --gta-shell-h: calc(100svh - 12px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
     --gta-pad-y: 10px;
     --gta-pad-x: 18px;
     --gta-pad-b: 8px;
@@ -5784,7 +5817,17 @@ summary:focus-visible {
 /* Obtížnost — stejné dlaždice jen s názvem */
 .menu-difficulty .track-grid {
   width: 100%;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: stretch;
+}
+
+.menu-settings .track-grid:not(.tone-family-grid) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+}
+
+.tune-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: stretch;
 }
 
@@ -5802,6 +5845,16 @@ summary:focus-visible {
 
 .menu-difficulty .track-card strong {
   margin: 0;
+}
+
+@media (orientation: portrait) and (max-width: 900px) {
+  .menu-difficulty .track-grid,
+  .choice-grid,
+  .choice-grid.cols-3,
+  .menu-audio .track-grid,
+  .tune-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .menu-audio .atm-scene-panel {
@@ -6408,14 +6461,66 @@ summary:focus-visible {
   margin: 0 0 8px;
 }
 
+.tone-family-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  align-items: stretch;
+}
+
+.tone-family-grid > .tone-calendar-cell,
+.tone-family-grid > .track-card {
+  height: 100%;
+  min-height: 118px;
+}
+
 .calendar-pack-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
   gap: 10px;
+  align-items: stretch;
+}
+
+.calendar-pack-grid.cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .calendar-pack-card {
-  min-height: 78px;
+  min-height: 108px;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+.tone-calendar-cell > .track-card-photo,
+.calendar-pack-card.track-card-photo {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 100%;
+}
+
+.tone-family-grid .track-card-photo span,
+.calendar-pack-card span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  min-height: 2.5em;
+}
+
+@media (orientation: portrait) and (max-width: 900px) {
+  .tone-family-grid,
+  .calendar-pack-grid,
+  .calendar-pack-grid.cols-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tone-family-grid > .tone-calendar-cell,
+  .tone-family-grid > .track-card,
+  .calendar-pack-card {
+    min-height: 108px;
+  }
 }
 
 .online-status {
@@ -6912,7 +7017,6 @@ summary:focus-visible {
 
 .tune-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 12px 18px;
 }
 

@@ -53,6 +53,16 @@ export const SKATE_STANCES: SkateStance[] = ['regular', 'goofy']
 export const MOBILE_DRIVE_SCHEMES: MobileDriveScheme[] = ['pads', 'tap', 'joystick', 'tilt']
 
 function migrateMobileScheme(raw: unknown): MobileDriveScheme {
+  // 0.4.4: výchozí na telefonu je poklepávání do stran, i když už bylo uložené jiné.
+  const tapSides = `${GAME_STORAGE_NS}.v044-mobile-tap-sides`
+  if (!localStorage.getItem(tapSides)) {
+    try {
+      localStorage.setItem(tapSides, '1')
+    } catch {
+      /* ignore */
+    }
+    return 'tap'
+  }
   // Jednorázově: staré defaulty → tap
   const flag = `${GAME_STORAGE_NS}.v07-mobile-tap-default`
   if (!localStorage.getItem(flag)) {

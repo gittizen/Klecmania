@@ -2651,23 +2651,28 @@ export class Menu {
       const dash = '—'
       const blocks = this.recordTracks()
         .map((tr) => {
+          const timeMs = (e: { bestTimeMs?: number; bestLapMs?: number }) => {
+            const total = Number(e.bestTimeMs) || 0
+            const lap = Number(e.bestLapMs) || 0
+            return total > 0 ? total : lap
+          }
           const rows = pool.filter((e) => {
             if (e.trackId !== tr.id) return false
             if (board === 'freestyle') return (e.bestFsScore || 0) > 0
-            return e.bestTimeMs > 0
+            return timeMs(e) > 0
           })
           const stage = !tr.loop
           const grouped = stage ? this.bestByVehicle(rows, board) : rows
           const ranked =
             board === 'freestyle'
               ? [...grouped].sort((a, b) => (b.bestFsScore || 0) - (a.bestFsScore || 0))
-              : [...grouped].sort((a, b) => a.bestTimeMs - b.bestTimeMs)
+              : [...grouped].sort((a, b) => timeMs(a) - timeMs(b))
           const best = ranked[0]
           const timeCell = !best
             ? dash
             : board === 'freestyle'
               ? `FS ${best.bestFsScore || 0}`
-              : formatTime(best.bestTimeMs)
+              : formatTime(timeMs(best))
           const vehCell = best ? this.escape(this.vehicleLabel(best.vehicle as VehicleKind)) : dash
           const whoCell = best ? this.escape(best.player) : dash
           const rest = ranked.slice(1)
@@ -2676,16 +2681,15 @@ export class Menu {
               const time =
                 board === 'freestyle'
                   ? `FS ${top.bestFsScore || 0}`
-                  : formatTime(stage ? top.bestTimeMs : Number(top.bestLapMs) || top.bestTimeMs)
+                  : formatTime(timeMs(top))
               const label = String(index + 2)
               return `<tr><td>${label}</td><td>${time}</td><td>${this.escape(this.vehicleLabel(top.vehicle as VehicleKind))}</td><td>${this.escape(top.player)}</td></tr>`
             })
             .join('')
           const open = tr.id === filter ? 'open' : ''
-          const placeHead = t('lb.colPlace')
           return `<details class="lb-track-details" ${open}>
             <summary class="lb-track-summary lb-track-summary--row"><span>${this.escape(this.trackName(tr))}</span><span>${timeCell}</span><span>${vehCell}</span><span>${whoCell}</span></summary>
-            <table class="champ-results-table"><thead><tr><th>${placeHead}</th><th>${t('lb.colTime')}</th><th>${t('lb.colVehicle')}</th><th>${t('lb.colPlayer')}</th></tr></thead><tbody>${lapRows}</tbody></table>
+            <table class="champ-results-table"><tbody>${lapRows}</tbody></table>
           </details>`
         })
         .join('')
@@ -2981,7 +2985,7 @@ export class Menu {
       const fantasyHtml = fantasyOpen
         ? `<div class="calendar-pack-panel" role="group" aria-label="${t('menu.atmFamily.fantasy')}">
             <p class="tune-rules calendar-pack-hint">${t('menu.atmFamily.fantasy.hint')}</p>
-            <div class="calendar-pack-grid">${(['moss', 'asphalt', 'ice', 'ember'] as MenuTone[]).map(subCard).join('')}</div>
+            <div class="calendar-pack-grid cols-4">${(['moss', 'asphalt', 'ice', 'ember'] as MenuTone[]).map(subCard).join('')}</div>
             ${
               atm.tone === 'moss'
                 ? `<p class="tune-rules calendar-pack-hint">${t('menu.atmWarcraftPacksBlurb')}</p>
@@ -3022,7 +3026,7 @@ export class Menu {
             <div class="bind-list">
               <div class="bind-section">
                 <h3 class="bind-section-title">${t('menu.atmTone')}</h3>
-                <div class="track-grid">${toneCards}</div>
+                <div class="track-grid tone-family-grid">${toneCards}</div>
                 ${worldHtml}
                 ${fantasyHtml}
                 ${classicHtml}
@@ -5595,11 +5599,34 @@ export class Menu {
     return `${n} kol`
   }
 
+  /** Etapa delší než minuta — freestyle se do náhodného losu necpou přednostně. */
+  private longStageTrack(trackId: string): boolean {
+    const tr = TRACKS.find((item) => item.id === trackId)
+    if (!tr || tr.loop || tr.sandbox) return false
+    const parts = /^(\d+):(\d+)$/.exec(tr.estTime.trim())
+    if (!parts) return false
+    return Number(parts[1]) * 60 + Number(parts[2]) > 60
+  }
+
+  /**
+   * Znovu v rychlém závodě: přehazuje jen to, co je zapnuté jako náhodné.
+   * Ani trať ani peklostroj → stejný závod.
+   */
+  rerollQuickRandom(): { trackId: string; vehicle: VehicleKind } {
+    const race = this.raceApi?.get()
+    if (race?.randomTrack !== false) this.rollRandomQuickTrack()
+    if (race?.randomVehicle !== false) this.rollRandomVehicle()
+    return { trackId: this.selectedTrackId, vehicle: this.selectedVehicle }
+  }
+
   /** Rychlý závod s Náhodným peklostrojem. Koloběžka ne. */
   private rollRandomVehicle(): void {
     const race = this.raceApi?.get()
     if (!race || race.randomVehicle === false) return
-    const pool = RACE_VEHICLE_KINDS.filter((k) => !isScooterTrapKind(k))
+    const skipFs = this.longStageTrack(this.selectedTrackId)
+    const pool = RACE_VEHICLE_KINDS.filter(
+      (k) => !isScooterTrapKind(k) && !(skipFs && vehicleBranch(k) === 'freestyle'),
+    )
     if (pool.length === 0) return
     let next = pool[Math.floor(Math.random() * pool.length)]!
     if (pool.length > 1) {
@@ -5625,8 +5652,10 @@ export class Menu {
       }
       if (board === 'freestyle') {
         if ((row.bestFsScore || 0) > (prev.bestFsScore || 0)) map.set(row.vehicle, row)
-      } else if (row.bestTimeMs > 0 && (prev.bestTimeMs <= 0 || row.bestTimeMs < prev.bestTimeMs)) {
-        map.set(row.vehicle, row)
+      } else {
+        const rowTime = row.bestTimeMs > 0 ? row.bestTimeMs : 0
+        const prevTime = prev.bestTimeMs > 0 ? prev.bestTimeMs : 0
+        if (rowTime > 0 && (prevTime <= 0 || rowTime < prevTime)) map.set(row.vehicle, row)
       }
     }
     return [...map.values()]

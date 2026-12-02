@@ -76,7 +76,7 @@ export default async (req) => {
     const raw = await store.get(KEY, { type: 'json' })
     if (raw && Array.isArray(raw.entries)) board = raw
   } catch {
-    /* empty */
+    return cors(JSON.stringify({ error: 'store' }), 500)
   }
 
   const idx = board.entries.findIndex(
@@ -102,11 +102,13 @@ export default async (req) => {
     if (bestTimeMs > 0 && (cur.bestTimeMs <= 0 || bestTimeMs < cur.bestTimeMs)) {
       cur.bestTimeMs = bestTimeMs
     }
+    if (bestLapMs > 0 && (cur.bestLapMs <= 0 || bestLapMs < cur.bestLapMs)) {
+      cur.bestLapMs = bestLapMs
+    }
     if (bestFsScore > cur.bestFsScore) cur.bestFsScore = bestFsScore
     if (bestTrickPts > cur.bestTrickPts) cur.bestTrickPts = bestTrickPts
     cur.laps = laps
     cur.at = at
-    cur.immortal = immortal
   } else {
     board.entries.push(row)
   }

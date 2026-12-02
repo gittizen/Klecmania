@@ -964,6 +964,11 @@ export class Game {
         this.raceSettings.reverse = championshipReverse(career)
       }
     }
+    if (!this.activeChampionship && opts?.keepTrack === true) {
+      const rolled = this.menu.rerollQuickRandom()
+      if (this.raceSettings.randomTrack !== false) trackId = rolled.trackId
+      if (this.raceSettings.randomVehicle !== false) vehicle = rolled.vehicle
+    }
     this.lastTrackId = trackId
     this.menu.hide()
     this.mode = 'race'

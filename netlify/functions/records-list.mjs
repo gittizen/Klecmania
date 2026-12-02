@@ -45,7 +45,6 @@ export default async (req) => {
 
   entries = entries.filter((e) => e?.player && !BOT_NAMES.has(String(e.player)))
   if (board === 'freestyle') entries = entries.filter((e) => FS.has(e.vehicle))
-  else entries = entries.filter((e) => !FS.has(e.vehicle))
   if (trackId) entries = entries.filter((e) => e.trackId === trackId)
 
   entries = [...entries]
